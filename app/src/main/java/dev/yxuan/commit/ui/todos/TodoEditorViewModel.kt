@@ -23,6 +23,7 @@ import java.time.Clock
 data class TodoEditorState(
     val loaded: Boolean = false,
     val title: String = "",
+    val description: String = "",
     val commitmentId: String? = null,
     val due: Due? = null,
     val repeatDays: Int? = null,
@@ -34,7 +35,7 @@ data class TodoEditorState(
     val canSave: Boolean get() = title.isNotBlank() && commitmentId != null
 }
 
-/** Create or edit a todo: title, due date/time, commitment (move), recurrence, reminder lead time, delete (F2.1, F2.3, F4, F7). */
+/** Create or edit a todo: title, description, due date/time, commitment (move), recurrence, reminder lead time, delete (F2.1, F2.3, F4, F7). */
 class TodoEditorViewModel(
     savedStateHandle: SavedStateHandle,
     commitments: CommitmentRepository,
@@ -59,6 +60,7 @@ class TodoEditorViewModel(
                 TodoEditorState(
                     loaded = true,
                     title = todo.title,
+                    description = todo.description.orEmpty(),
                     commitmentId = todo.commitmentId,
                     due = Due.of(todo, clock),
                     repeatDays = todo.recurIntervalDays,
@@ -72,6 +74,7 @@ class TodoEditorViewModel(
     }
 
     fun setTitle(title: String) = _state.update { it.copy(title = title) }
+    fun setDescription(text: String) = _state.update { it.copy(description = text) }
     fun setCommitment(id: String) = _state.update { it.copy(commitmentId = id) }
     fun setDue(due: Due?) = _state.update { it.copy(due = due) }
     fun setRepeat(days: Int?) = _state.update { it.copy(repeatDays = days) }
@@ -84,8 +87,8 @@ class TodoEditorViewModel(
         if (!s.canSave) return
         viewModelScope.launch {
             val id = route.todoId
-            if (id == null) todos.add(commitmentId, s.title, s.due, s.repeatDays, s.recurDays, s.reminderLeadMinutes)
-            else todos.update(id, s.title, commitmentId, s.due, s.repeatDays, s.recurDays, s.reminderLeadMinutes)
+            if (id == null) todos.add(commitmentId, s.title, s.due, s.repeatDays, s.recurDays, s.reminderLeadMinutes, s.description)
+            else todos.update(id, s.title, commitmentId, s.due, s.repeatDays, s.recurDays, s.reminderLeadMinutes, s.description)
             _state.update { it.copy(finished = true) }
         }
     }

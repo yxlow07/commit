@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTable } from "@/lib/data/store";
-import { SORTS, createGroup, deleteGroup, deleteItem, restoreItem, saveItem, sortItems, toggleItem, updateGroup, usePhotoUrls } from "@/lib/data/collections";
+import { SORTS, flatItems, matchesSearch, createGroup, deleteGroup, deleteItem, restoreItem, saveItem, sortItems, toggleItem, updateGroup, usePhotoUrls } from "@/lib/data/collections";
 import { cssColor } from "@/lib/domain/format";
 import type { CollectionGroup, CollectionItem, CollectionSort, Commitment } from "@/lib/domain/types";
 import { usePageTitle, useUser } from "@/components/AppShell";
@@ -13,28 +13,41 @@ import { CommitmentDialog } from "@/components/CommitmentDialog";
 import { useCommitments } from "@/components/Nav";
 import { OFFLINE_REASON, useOnline } from "@/components/Online";
 import { useToast } from "@/components/Toast";
-import { BackLink, Button, Dialog, EmptyText, ErrorText, Field, FieldGroup, IconButton, IconTile, Icons, Loading, PageTitle, Segmented, Switch, TextField, useAction } from "@/components/ui";
+import { BackLink, Button, Dialog, EmptyText, ErrorText, Field, FieldGroup, IconButton, IconTile, Icons, Loading, PageTitle, Segmented, Switch, TextField, TextTabs, useAction } from "@/components/ui";
 
 /**
- * Folded groups: a per-browser view preference (like the phone's), kept in localStorage with an
- * in-memory fallback for when storage is blocked. useSyncExternalStore keeps every reader in step.
+ * Per-browser view preferences (like the phone's): folded groups, the ungrouped view and its sort.
+ * Kept in localStorage with an in-memory fallback for when storage is blocked; useSyncExternalStore
+ * keeps every reader in step and renders the fallback on the server, so hydration matches.
  */
-const FOLD_KEY = "commit.collection.folded";
-const foldListeners = new Set<() => void>();
-let foldMemory = "[]";
-function readFolded(): string {
-  try {
-    return localStorage.getItem(FOLD_KEY) ?? foldMemory;
-  } catch {
-    return foldMemory;
-  }
-}
-function useFolded() {
-  const raw = useSyncExternalStore(
-    (cb) => { foldListeners.add(cb); return () => { foldListeners.delete(cb); }; },
-    readFolded,
-    () => "[]",
+const prefListeners = new Set<() => void>();
+const prefMemory = new Map<string, string>();
+function usePref(key: string, fallback: string) {
+  const value = useSyncExternalStore(
+    (cb) => { prefListeners.add(cb); return () => { prefListeners.delete(cb); }; },
+    () => {
+      try {
+        return localStorage.getItem(key) ?? prefMemory.get(key) ?? fallback;
+      } catch {
+        return prefMemory.get(key) ?? fallback;
+      }
+    },
+    () => fallback,
   );
+  const set = (next: string) => {
+    prefMemory.set(key, next);
+    try {
+      localStorage.setItem(key, next);
+    } catch {
+      // Storage blocked: the in-memory copy still works for this visit.
+    }
+    prefListeners.forEach((l) => l());
+  };
+  return [value, set] as const;
+}
+
+function useFolded() {
+  const [raw, setRaw] = usePref("commit.collection.folded", "[]");
   const folded = useMemo(() => {
     try {
       return new Set<string>(JSON.parse(raw));
@@ -42,16 +55,7 @@ function useFolded() {
       return new Set<string>();
     }
   }, [raw]);
-  const setFolded = (ids: Set<string>) => {
-    foldMemory = JSON.stringify([...ids]);
-    try {
-      localStorage.setItem(FOLD_KEY, foldMemory);
-    } catch {
-      // Storage blocked: the in-memory copy still works for this visit.
-    }
-    foldListeners.forEach((l) => l());
-  };
-  return [folded, setFolded] as const;
+  return [folded, (ids: Set<string>) => setRaw(JSON.stringify([...ids]))] as const;
 }
 
 /**
@@ -71,6 +75,14 @@ export default function CollectionPage() {
   const [groupDialog, setGroupDialog] = useState<CollectionGroup | "new" | null>(null);
   const [itemDialog, setItemDialog] = useState<{ item: CollectionItem | null; groupId: string } | null>(null);
   const [folded, setFolded] = useFolded();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [view, setView] = usePref("commit.collection.view", "groups");
+  const [allSortRaw, setAllSort] = usePref("commit.collection.allSort", "name");
+  const allSort = (SORTS.some((s) => s.id === allSortRaw) ? allSortRaw : "name") as CollectionSort;
+  const [query, setQuery] = useState("");
+  const searching = query.trim() !== "";
+  const viewAll = view === "all";
 
   const groups = useMemo(
     () => (groupsQ.data ?? []).filter((g) => g.commitment_id === id).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
@@ -96,6 +108,11 @@ export default function CollectionPage() {
     setFolded(next);
   };
   const accent = cssColor(commitment.color);
+  // While searching, groups show only their matches, groups with none are hidden, and folded
+  // groups open.
+  const shown = groups
+    .map((group) => ({ group, items: items.filter((i) => i.group_id === group.id && matchesSearch(query, i.name, group.name)) }))
+    .filter((g) => !searching || g.items.length > 0);
 
   return (
     <div className="flex flex-col gap-10">
@@ -111,25 +128,73 @@ export default function CollectionPage() {
         )}
       </div>
 
-      {groups.length > 1 && (
+      {items.length > 0 && (
+        <div className="-mt-4 flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <TextTabs label="View" className="flex-1" value={viewAll ? "all" : "groups"} onChange={setView}
+              items={[{ id: "groups", label: "Groups" }, { id: "all", label: "All" }]} />
+            {viewAll && (
+              <>
+                <label className="sr-only" htmlFor="sort-all">Sort all items</label>
+                <select id="sort-all" value={allSort} onChange={(e) => setAllSort(e.target.value)}
+                  className="-mr-2 h-10 cursor-pointer rounded-xl bg-transparent px-2 text-body text-muted hover:bg-hover hover:text-ink">
+                  {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                </select>
+              </>
+            )}
+          </div>
+          <div className="relative">
+            <TextField type="search" aria-label="Search items" placeholder="Search" value={query}
+              onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && query) { e.stopPropagation(); setQuery(""); } }}
+              className="pr-12 [&::-webkit-search-cancel-button]:hidden" />
+            {query && (
+              <button type="button" aria-label="Clear search" onClick={() => setQuery("")}
+                className="absolute right-1 top-1/2 flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl text-muted hover:bg-hover hover:text-ink">
+                {Icons.close}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {viewAll && items.length > 0 ? (() => {
+        const groupName = new Map(groups.map((g) => [g.id, g.name]));
+        const all = flatItems(groups.map((g) => ({ items: items.filter((i) => i.group_id === g.id) })), allSort)
+          .filter((i) => matchesSearch(query, i.name, groupName.get(i.group_id) ?? ""));
+        return all.length === 0 ? <NoMatches query={query} /> : (
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4" aria-label="All items">
+            {all.map((item) => (
+              <ItemCard key={item.id} item={item} url={item.photo_path ? photos.data?.get(item.photo_path) : undefined}
+                onToggle={() => toggleItem(queryClient, item).catch(() => toast({ message: "Couldn't save. Check your connection." }))}
+                onEdit={() => setItemDialog({ item, groupId: item.group_id })} />
+            ))}
+          </ul>
+        );
+      })() : <>
+
+      {groups.length > 1 && !searching && (
         <button type="button" onClick={toggleAll}
           className="-mx-3 -mb-6 self-start cursor-pointer rounded-xl px-3 py-2 text-body text-muted hover:bg-hover hover:text-ink">
           {allFolded ? "Expand all" : "Collapse all"}
         </button>
       )}
 
-      {groups.map((g, i) => (
-        <GroupSection key={g.id} group={g} afterFolded={i > 0 && folded.has(groups[i - 1].id)} items={items.filter((i) => i.group_id === g.id)} photos={photos.data}
-          folded={folded.has(g.id)} onFold={(fold) => toggleFold(g.id, fold)}
+      {searching && shown.length === 0 && <NoMatches query={query} />}
+      {shown.map(({ group: g, items: groupItems }, i) => (
+        <GroupSection key={g.id} group={g} afterFolded={!searching && i > 0 && folded.has(shown[i - 1].group.id)} items={groupItems} photos={photos.data}
+          folded={!searching && folded.has(g.id)} onFold={(fold) => toggleFold(g.id, fold)}
           onAdd={() => { toggleFold(g.id, false); setItemDialog({ item: null, groupId: g.id }); }}
           onEditGroup={() => setGroupDialog(g)}
           onEditItem={(item) => setItemDialog({ item, groupId: item.group_id })} />
       ))}
 
-      <button type="button" onClick={() => setGroupDialog("new")}
-        className="-mx-3 flex min-h-14 w-[calc(100%+1.5rem)] cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-body-l text-muted hover:bg-hover hover:text-ink">
-        {Icons.plus} New group
-      </button>
+      {!searching && (
+        <button type="button" onClick={() => setGroupDialog("new")}
+          className="-mx-3 flex min-h-14 w-[calc(100%+1.5rem)] cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-body-l text-muted hover:bg-hover hover:text-ink">
+          {Icons.plus} New group
+        </button>
+      )}
+      </>}
 
       <CommitmentDialog open={editingCommitment} onClose={() => setEditingCommitment(false)} commitment={commitment}
         nextSortOrder={commitments.length ? Math.max(...commitments.map((c) => c.sort_order)) + 1 : 0} />
@@ -181,6 +246,10 @@ function GroupSection({ group, afterFolded, items, photos, folded, onFold, onAdd
       )}
     </section>
   );
+}
+
+function NoMatches({ query }: { query: string }) {
+  return <p className="text-body text-muted">Nothing matches “{query.trim()}”.</p>;
 }
 
 /** A square photo (or the name), a round check in the corner, the name below a photo; missing items faded. */

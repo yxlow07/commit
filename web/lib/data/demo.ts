@@ -43,11 +43,11 @@ function seed(): { [T in TableName]: Row[] } {
   })));
   const todo = (id: string, commitment_id: string, title: string, extra: Partial<Tables["todos"]> = {}) => ({
     id, commitment_id, title, due_at: null, has_time: 0, done_at: null, recur_interval_days: null, recur_days: null,
-    last_done_at: null, reminder_lead_minutes: null, ...extra,
+    last_done_at: null, reminder_lead_minutes: null, description: null, ...extra,
   });
   const todos = [
     todo("t1", "c-study", "Problem set 4", { due_at: midnight(-1) }),
-    todo("t2", "c-study", "Read chapter 7", { due_at: at(0, 18, 0), has_time: 1, reminder_lead_minutes: 30 }),
+    todo("t2", "c-study", "Read chapter 7", { due_at: at(0, 18, 0), has_time: 1, reminder_lead_minutes: 30, description: "Sections 7.1 to 7.4, then the end-of-chapter questions." }),
     todo("t3", "c-study", "Essay draft", { due_at: midnight(2) }),
     todo("t4", "c-study", "Revise lecture notes", { recur_days: 1 | 4 | 16, last_done_at: at(-2, 20) }),
     todo("t5", "c-research", "Email supervisor", { due_at: midnight(1) }),

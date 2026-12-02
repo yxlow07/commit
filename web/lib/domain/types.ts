@@ -41,6 +41,8 @@ export interface Todo extends Synced {
   last_done_at: number | null;
   /** Reminder lead time in minutes before due_at (e.g. 0, 15, 30, 60). */
   reminder_lead_minutes: number | null;
+  /** Optional notes under the title; null when empty. */
+  description: string | null;
 }
 
 export interface Completion extends Synced {

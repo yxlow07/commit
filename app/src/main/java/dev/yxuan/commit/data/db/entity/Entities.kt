@@ -67,6 +67,8 @@ data class TodoEntity(
     @ColumnInfo(name = "last_done_at") val lastDoneAt: Long? = null,
     /** Reminder lead time in minutes before [dueAt] (M10). E.g. 0, 15, 30, 60. */
     @ColumnInfo(name = "reminder_lead_minutes") val reminderLeadMinutes: Int? = null,
+    /** Optional notes under the title; null when empty. */
+    val description: String? = null,
 )
 
 @Entity(

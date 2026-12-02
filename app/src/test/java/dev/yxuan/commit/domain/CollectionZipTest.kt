@@ -116,6 +116,30 @@ class CollectionZipTest {
     }
 
     @Test
+    fun flatViewKeepsGroupOrderForManualAndTies() {
+        val ultra = listOf(item("u2", "Ultra Red", false, 1, 5), item("u1", "Ultra White", true, 0, 50))
+        val juice = listOf(item("j1", "Mango Loco", false, 0, 1), item("j2", "Pipeline Punch", true, 1, 60))
+        val groups = listOf("ultra" to ultra, "juice" to juice)
+        fun ids(sort: CollectionSort) = CollectionSorting.flat(groups, sort).map { it.id }
+        assertEquals(listOf("u1", "u2", "j1", "j2"), ids(CollectionSort.MANUAL))
+        assertEquals(listOf("j1", "j2", "u2", "u1"), ids(CollectionSort.NAME))
+        // Ties stay in group-then-manual order.
+        assertEquals(listOf("u2", "j1", "u1", "j2"), ids(CollectionSort.MISSING_FIRST))
+        assertEquals(listOf("j2", "u1", "u2", "j1"), ids(CollectionSort.NEWEST))
+    }
+
+    @Test
+    fun searchMatchesEveryWordInItemOrGroupName() {
+        assertTrue(CollectionSorting.matches("ultra white", "Ultra White", "Ultra"))
+        assertTrue(CollectionSorting.matches("  WHITE  ", "Ultra White", "Ultra"))
+        assertTrue(CollectionSorting.matches("juice mango", "Mango Loco", "Juice"))
+        assertTrue(CollectionSorting.matches("juice", null, "Juice"))
+        assertTrue(CollectionSorting.matches("", "Anything", "Group"))
+        assertFalse(CollectionSorting.matches("ultra mango", "Mango Loco", "Juice"))
+        assertFalse(CollectionSorting.matches("red", null, "Ultra"))
+    }
+
+    @Test
     fun pngIsRecognisedFromItsBytes() {
         val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0)
         val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0, 0, 0, 0)

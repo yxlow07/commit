@@ -96,6 +96,7 @@ class QuickAddActivity : ComponentActivity() {
                 var repeatDays by rememberSaveable { mutableStateOf<Int?>(null) }
                 var recurDays by rememberSaveable { mutableStateOf<Int?>(null) }
                 var lead by rememberSaveable { mutableStateOf<Int?>(null) }
+                var description by rememberSaveable { mutableStateOf("") }
                 var saving by remember { mutableStateOf(false) }
                 val request by requests.collectAsState()
 
@@ -112,10 +113,11 @@ class QuickAddActivity : ComponentActivity() {
                         repeatDays = todo.recurIntervalDays
                         recurDays = todo.recurDays
                         lead = todo.reminderLeadMinutes
+                        description = todo.description.orEmpty()
                     } else {
                         if (editingId != null) {
                             // Was editing; this is a fresh "Add": start empty.
-                            editingId = null; title = ""; due = null; repeatDays = null; recurDays = null; lead = null
+                            editingId = null; title = ""; due = null; repeatDays = null; recurDays = null; lead = null; description = ""
                         }
                         r.commitmentId?.let { commitmentId = it }
                     }
@@ -137,7 +139,7 @@ class QuickAddActivity : ComponentActivity() {
                         saving = true
                         lifecycleScope.launch {
                             if (editing == null) container.todoRepository.add(target, title, due, repeatDays)
-                            else container.todoRepository.update(editing, title, target, due, repeatDays, recurDays, lead)
+                            else container.todoRepository.update(editing, title, target, due, repeatDays, recurDays, lead, description)
                             finish()
                         }
                     }
@@ -178,6 +180,8 @@ class QuickAddActivity : ComponentActivity() {
                         compact = editing == null,
                         titleFocusRequester = focus,
                         onDone = save,
+                        description = description,
+                        onDescriptionChange = { description = it },
                     )
                 }
             }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createTodo, deleteTodo, restoreRow, setTodoDone } from "@/lib/data/mutations";
+import { plainText } from "@/lib/domain/richtext";
 import { compareItems, type TodoItem } from "@/lib/domain/recurrence";
 import { cssColor } from "@/lib/domain/format";
 import type { Commitment } from "@/lib/domain/types";
@@ -112,6 +113,9 @@ export function TodoRow({ row, checked, fading, onToggle }: { row: RowData; chec
   const toast = useToast();
   const { item } = row;
   const selected = panel.current === item.todo.id;
+  // The description's first non-blank line, under the title.
+  const firstLine = item.todo.description?.split("\n").find((l) => l.trim());
+  const note = firstLine ? plainText(firstLine).trim() : undefined;
 
   async function remove() {
     try {
@@ -149,6 +153,7 @@ export function TodoRow({ row, checked, fading, onToggle }: { row: RowData; chec
           <span className={`w-14 shrink-0 text-body tabular-nums ${row.due.late ? "text-danger" : "text-muted"}`}>{row.due.text}</span>
           <span className="min-w-0 flex-1">
             <span className={`block truncate text-body-l ${checked ? "text-muted line-through" : "text-ink"} ${selected ? "font-medium" : ""}`}>{item.todo.title}</span>
+            {note && <span className={`block truncate text-meta ${checked ? "text-muted" : "text-text-strong"}`}>{note}</span>}
             {row.second && (
               <span className={`block truncate text-meta ${row.secondDanger ? "text-danger" : "text-muted"}`} style={row.secondDanger ? undefined : row.secondStyle}>
                 {row.second}

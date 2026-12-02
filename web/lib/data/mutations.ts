@@ -75,7 +75,12 @@ export interface TodoInput {
   repeatDays: number | null;
   recurDays?: number | null;
   reminderLeadMinutes?: number | null;
+  /** Left out: an update keeps the todo's description. */
+  description?: string | null;
 }
+
+/** Trimmed; empty is stored as null. */
+const cleanDescription = (text: string | null | undefined) => text?.trim() || null;
 
 export const createTodo = (qc: QueryClient, input: TodoInput) =>
   insertRow(qc, "todos", {
@@ -85,6 +90,7 @@ export const createTodo = (qc: QueryClient, input: TodoInput) =>
     recur_days: input.recurDays && input.recurDays > 0 ? input.recurDays : null,
     last_done_at: null,
     reminder_lead_minutes: input.reminderLeadMinutes ?? null,
+    description: cleanDescription(input.description),
   });
 
 export const updateTodo = (qc: QueryClient, id: string, input: TodoInput) =>
@@ -93,6 +99,7 @@ export const updateTodo = (qc: QueryClient, id: string, input: TodoInput) =>
     recur_interval_days: input.repeatDays && input.repeatDays > 0 ? input.repeatDays : null,
     recur_days: input.recurDays && input.recurDays > 0 ? input.recurDays : null,
     reminder_lead_minutes: input.reminderLeadMinutes ?? null,
+    ...(input.description !== undefined && { description: cleanDescription(input.description) }),
   });
 
 export const deleteTodo = (qc: QueryClient, id: string) => softDelete(qc, "todos", id);

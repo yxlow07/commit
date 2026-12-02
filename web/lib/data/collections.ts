@@ -38,6 +38,30 @@ export function sortItems(items: CollectionItem[], sort: CollectionSort): Collec
   }
 }
 
+/**
+ * Every item in one list, for the ungrouped view (CollectionSorting.flat on the phone). Manual is
+ * the groups in their order, each in its own manual order; other sorts reorder that list, and
+ * Array.sort is stable, so ties keep it.
+ */
+export function flatItems(groups: { items: CollectionItem[] }[], sort: CollectionSort): CollectionItem[] {
+  const base = groups.flatMap((g) => [...g.items].sort(manual));
+  if (sort === "manual") return base;
+  const byName = (a: CollectionItem, b: CollectionItem) => Number(!a.name) - Number(!b.name) || (a.name ?? "").localeCompare(b.name ?? "", undefined, { sensitivity: "base" });
+  const primary: Record<Exclude<CollectionSort, "manual">, (a: CollectionItem, b: CollectionItem) => number> = {
+    name: byName,
+    missing_first: (a, b) => a.collected - b.collected,
+    collected_first: (a, b) => b.collected - a.collected,
+    newest: (a, b) => b.created_at - a.created_at,
+  };
+  return base.sort(primary[sort]);
+}
+
+/** Every word of the search appears in the item's name or its group's name, ignoring case. */
+export function matchesSearch(query: string, itemName: string | null, groupName: string): boolean {
+  const text = `${itemName ?? ""} ${groupName}`.toLocaleLowerCase();
+  return query.toLocaleLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
+}
+
 async function insert<T extends "collection_groups" | "collection_items">(qc: QueryClient, table: T, row: Record<string, unknown>) {
   const { data, error } = await supabase.from(table).insert({ deleted: 0, ...row }).select().single();
   if (error) throw error;

@@ -29,7 +29,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import dev.yxuan.commit.ui.components.TextTabs
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -208,6 +213,14 @@ fun CollectionScreen(onBack: () -> Unit, viewModel: CollectionViewModel = viewMo
     }
     val groupIds = state.groups.map { it.id }
     val allFolded = groupIds.isNotEmpty() && groupIds.all { it in folded }
+    // The ungrouped view and its sort are view preferences too; the search is just for this visit.
+    var viewAll by remember { mutableStateOf(foldPrefs.getBoolean("view_all", false)) }
+    var allSort by remember {
+        mutableStateOf(runCatching { CollectionSort.valueOf(foldPrefs.getString("all_sort", null)!!) }.getOrDefault(CollectionSort.NAME))
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    val searching = query.isNotBlank()
+    val groupName = state.groups.associate { it.id to it.name }
 
     val pickZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -218,7 +231,7 @@ fun CollectionScreen(onBack: () -> Unit, viewModel: CollectionViewModel = viewMo
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         PushedTopBar(onBack = onBack) {
-            if (groupIds.size > 1) {
+            if (groupIds.size > 1 && !viewAll && !searching) {
                 TextAction(if (allFolded) "Expand all" else "Collapse all", muted = true, onClick = {
                     setFolded(if (allFolded) folded - groupIds.toSet() else folded + groupIds)
                 })
@@ -239,38 +252,24 @@ fun CollectionScreen(onBack: () -> Unit, viewModel: CollectionViewModel = viewMo
                             if (state.total == 0) "Nothing in it yet." else "${state.collected} of ${state.total} collected.",
                             style = t.bodyL.tnum(), color = c.textStrong, modifier = Modifier.padding(top = Space.l),
                         )
-                        if (state.total > 0) ProgressBar(state.collected.toFloat() / state.total, accent, Modifier.padding(top = Space.m))
+                        if (state.total > 0) {
+                            ProgressBar(state.collected.toFloat() / state.total, accent, Modifier.padding(top = Space.m))
+                            Row(Modifier.fillMaxWidth().padding(top = Space.l), verticalAlignment = Alignment.CenterVertically) {
+                                TextTabs(listOf("Groups", "All"), if (viewAll) 1 else 0, {
+                                    viewAll = it == 1
+                                    foldPrefs.edit().putBoolean("view_all", viewAll).apply()
+                                }, Modifier.weight(1f))
+                                if (viewAll) SortMenu(allSort, {
+                                    allSort = it
+                                    foldPrefs.edit().putString("all_sort", it.name).apply()
+                                }, Modifier.offset(x = 12.dp))
+                            }
+                            SearchField(query, { query = it }, Modifier.padding(top = Space.s))
+                        }
                     }
                     Spacer(Modifier.height(Space.xxl))
                 }
-                state.groups.forEachIndexed { gi, group ->
-                    val items = state.items[group.id].orEmpty()
-                    val isFolded = group.id in folded
-                    item(key = "g-${group.id}") {
-                        GroupHeader(
-                            group = group, collected = items.count { it.collected }, total = items.size,
-                            folded = isFolded,
-                            onFold = { setFolded(if (isFolded) folded - group.id else folded + group.id) },
-                            first = gi == 0, last = gi == state.groups.lastIndex,
-                            onAdd = { adding = group.id; if (isFolded) setFolded(folded - group.id) },
-                            onSort = { viewModel.setSort(group.id, it) },
-                            onRename = { naming = group },
-                            onMove = { viewModel.moveGroup(group.id, it) },
-                            onDelete = { viewModel.deleteGroup(group.id) },
-                            // Tighter under a folded group, so a stack of folded groups reads as a list.
-                            modifier = Modifier.padding(top = when {
-                                gi == 0 -> 0.dp
-                                state.groups[gi - 1].id in folded -> Space.s
-                                else -> Space.xxl
-                            }),
-                        )
-                    }
-                    if (isFolded) return@forEachIndexed
-                    if (items.isEmpty()) {
-                        item(key = "ge-${group.id}") {
-                            Text("Nothing here yet. Add an item with +.", style = t.body, color = c.muted, modifier = Modifier.padding(vertical = Space.s))
-                        }
-                    }
+                fun LazyListScope.grid(items: List<CollectionItemEntity>) {
                     items(items.chunked(columns), key = { row -> "r-" + row.first().id }) { row ->
                         Row(Modifier.fillMaxWidth().padding(bottom = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                             row.forEach { item ->
@@ -284,7 +283,51 @@ fun CollectionScreen(onBack: () -> Unit, viewModel: CollectionViewModel = viewMo
                         }
                     }
                 }
-                if (state.loaded) {
+                fun LazyListScope.noMatches() = item(key = "no-matches") {
+                    Text("Nothing matches \u201c${query.trim()}\u201d.", style = t.body, color = c.muted, modifier = Modifier.padding(vertical = Space.s))
+                }
+                if (viewAll && state.total > 0) {
+                    val all = CollectionSorting.flat(state.groups.map { it.id to state.items[it.id].orEmpty() }, allSort)
+                        .filter { CollectionSorting.matches(query, it.name, groupName[it.groupId].orEmpty()) }
+                    if (all.isEmpty()) noMatches() else grid(all)
+                    return@LazyColumn
+                }
+                // While searching, groups show only their matches, groups with none are hidden,
+                // and folded groups open.
+                val shown = state.groups.map { g ->
+                    g to state.items[g.id].orEmpty().filter { CollectionSorting.matches(query, it.name, g.name) }
+                }.filter { (_, items) -> !searching || items.isNotEmpty() }
+                if (searching && shown.isEmpty()) noMatches()
+                shown.forEachIndexed { gi, (group, items) ->
+                    val isFolded = !searching && group.id in folded
+                    item(key = "g-${group.id}") {
+                        GroupHeader(
+                            group = group, collected = items.count { it.collected }, total = items.size,
+                            folded = isFolded,
+                            onFold = { setFolded(if (isFolded) folded - group.id else folded + group.id) },
+                            first = state.groups.first().id == group.id, last = state.groups.last().id == group.id,
+                            onAdd = { adding = group.id; if (isFolded) setFolded(folded - group.id) },
+                            onSort = { viewModel.setSort(group.id, it) },
+                            onRename = { naming = group },
+                            onMove = { viewModel.moveGroup(group.id, it) },
+                            onDelete = { viewModel.deleteGroup(group.id) },
+                            // Tighter under a folded group, so a stack of folded groups reads as a list.
+                            modifier = Modifier.padding(top = when {
+                                gi == 0 -> 0.dp
+                                !searching && shown[gi - 1].first.id in folded -> Space.s
+                                else -> Space.xxl
+                            }),
+                        )
+                    }
+                    if (isFolded) return@forEachIndexed
+                    if (items.isEmpty()) {
+                        item(key = "ge-${group.id}") {
+                            Text("Nothing here yet. Add an item with +.", style = t.body, color = c.muted, modifier = Modifier.padding(vertical = Space.s))
+                        }
+                    }
+                    grid(items)
+                }
+                if (state.loaded && !searching) {
                     item(key = "new-group") {
                         TextAction("New group", onClick = { newGroup = true }, modifier = Modifier.padding(top = Space.l).offset(x = (-12).dp))
                     }
@@ -346,7 +389,6 @@ private fun GroupHeader(
 ) {
     val c = Commit.colors
     val t = Commit.type
-    var menu by remember { mutableStateOf(false) }
     val turn by animateFloatAsState(if (folded) 0f else 90f, label = "fold")
     Row(modifier.fillMaxWidth().heightIn(min = Space.touch), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -360,24 +402,51 @@ private fun GroupHeader(
             Text(group.name, style = t.titleDialog, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Text("  $collected/$total", style = t.meta.tnum(), color = c.muted)
         }
-        Box {
-            TextAction(CollectionSorting.label(group.sortMode) + " ▾", onClick = { menu = true }, muted = true)
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                CollectionSort.entries.forEach { s ->
-                    DropdownMenuItem(
-                        text = { Text(CollectionSorting.label(s), style = t.body, color = c.ink) },
-                        trailingIcon = if (s == group.sortMode) ({ GlyphIcon(Glyph.Tick, c.ink, size = 16.dp) }) else null,
-                        onClick = { onSort(s); menu = false },
-                    )
-                }
-                HorizontalDivider()
-                DropdownMenuItem(text = { Text("Rename", style = t.body) }, onClick = { onRename(); menu = false })
-                if (!first) DropdownMenuItem(text = { Text("Move up", style = t.body) }, onClick = { onMove(-1); menu = false })
-                if (!last) DropdownMenuItem(text = { Text("Move down", style = t.body) }, onClick = { onMove(1); menu = false })
-                DropdownMenuItem(text = { Text("Delete group", style = t.body, color = c.danger) }, onClick = { onDelete(); menu = false })
-            }
+        SortMenu(group.sortMode, onSort) { close ->
+            HorizontalDivider()
+            DropdownMenuItem(text = { Text("Rename", style = t.body) }, onClick = { onRename(); close() })
+            if (!first) DropdownMenuItem(text = { Text("Move up", style = t.body) }, onClick = { onMove(-1); close() })
+            if (!last) DropdownMenuItem(text = { Text("Move down", style = t.body) }, onClick = { onMove(1); close() })
+            DropdownMenuItem(text = { Text("Delete group", style = t.body, color = c.danger) }, onClick = { onDelete(); close() })
         }
         IconAction(Glyph.Plus, "Add item to ${group.name}", onAdd, tint = c.muted, glyphSize = 18.dp, modifier = Modifier.offset(x = 12.dp))
+    }
+}
+
+/** A search box with a clear button once there's text. */
+@Composable
+private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val focus = LocalFocusManager.current
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        CommitTextField(
+            value, onChange, Modifier.weight(1f).semantics { contentDescription = "Search items" }, placeholder = "Search",
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        )
+        if (value.isNotEmpty()) {
+            IconAction(Glyph.Close, "Clear search", { onChange(""); focus.clearFocus() }, tint = Commit.colors.muted, glyphSize = 18.dp, modifier = Modifier.offset(x = 12.dp))
+        }
+    }
+}
+
+/** "Name A–Z ▾": the sort orders, ticked, then any [extra] items (given a function that closes the menu). */
+@Composable
+private fun SortMenu(current: CollectionSort, onSort: (CollectionSort) -> Unit, modifier: Modifier = Modifier, extra: @Composable (close: () -> Unit) -> Unit = {}) {
+    val c = Commit.colors
+    val t = Commit.type
+    var menu by remember { mutableStateOf(false) }
+    Box(modifier) {
+        TextAction(CollectionSorting.label(current) + " ▾", onClick = { menu = true }, muted = true)
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            CollectionSort.entries.forEach { s ->
+                DropdownMenuItem(
+                    text = { Text(CollectionSorting.label(s), style = t.body, color = c.ink) },
+                    trailingIcon = if (s == current) ({ GlyphIcon(Glyph.Tick, c.ink, size = 16.dp) }) else null,
+                    onClick = { onSort(s); menu = false },
+                )
+            }
+            extra { menu = false }
+        }
     }
 }
 

@@ -57,6 +57,9 @@ class TodoRepository(
 
     suspend fun get(id: String): TodoEntity? = dao.getById(id)
 
+    /** Trailing spaces and blank lines trimmed; an empty description is stored as null. */
+    private fun cleanDescription(text: String?): String? = text?.trim()?.takeIf { it.isNotEmpty() }
+
     suspend fun add(
         commitmentId: String,
         title: String,
@@ -64,6 +67,7 @@ class TodoRepository(
         recurIntervalDays: Int? = null,
         recurDays: Int? = null,
         reminderLeadMinutes: Int? = null,
+        description: String? = null,
     ): String {
         val id = UUID.randomUUID().toString()
         dao.upsert(
@@ -77,13 +81,14 @@ class TodoRepository(
                 recurIntervalDays = recurIntervalDays?.takeIf { it > 0 },
                 recurDays = recurDays?.takeIf { it > 0 },
                 reminderLeadMinutes = reminderLeadMinutes?.takeIf { it >= 0 },
+                description = cleanDescription(description),
             )
         )
         listener.onDataChanged()
         return id
     }
 
-    /** Edits title, due date, recurrence, reminder lead time and commitment (moving it when the commitment changes). */
+    /** Edits title, description, due date, recurrence, reminder lead time and commitment (moving it when the commitment changes). */
     suspend fun update(
         id: String,
         title: String,
@@ -92,6 +97,7 @@ class TodoRepository(
         recurIntervalDays: Int? = null,
         recurDays: Int? = null,
         reminderLeadMinutes: Int? = null,
+        description: String? = null,
     ) {
         val current = dao.getById(id) ?: return
         dao.upsert(
@@ -103,6 +109,7 @@ class TodoRepository(
                 recurIntervalDays = recurIntervalDays?.takeIf { it > 0 },
                 recurDays = recurDays?.takeIf { it > 0 },
                 reminderLeadMinutes = reminderLeadMinutes?.takeIf { it >= 0 },
+                description = cleanDescription(description),
                 updatedAt = clock.millis(), dirty = true,
             )
         )

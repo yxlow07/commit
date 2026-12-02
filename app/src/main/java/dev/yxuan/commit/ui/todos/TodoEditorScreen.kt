@@ -71,6 +71,8 @@ fun TodoEditorScreen(
                 onReminderLeadChange = viewModel::setReminderLead,
                 titleFocusRequester = focus,
                 onDone = viewModel::save,
+                description = state.description,
+                onDescriptionChange = viewModel::setDescription,
             )
         }
         Row(

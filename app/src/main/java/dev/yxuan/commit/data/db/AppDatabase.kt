@@ -50,7 +50,7 @@ import kotlinx.coroutines.Dispatchers
         CollectionGroupEntity::class,
         CollectionItemEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // M4: phone-only active_workout table
@@ -59,6 +59,7 @@ import kotlinx.coroutines.Dispatchers
         AutoMigration(from = 4, to = 5), // M7: hand-written sync, `dirty` back (default 1 = upload everything)
         AutoMigration(from = 5, to = 6), // M10: todos.recur_days, todos.reminder_lead_minutes
         AutoMigration(from = 6, to = 7), // Collections: collection_groups, collection_items
+        AutoMigration(from = 7, to = 8), // todos.description
     ],
 )
 @ColumnTypeConverters(Converters::class)

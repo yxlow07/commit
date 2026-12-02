@@ -58,6 +58,7 @@ import dev.yxuan.commit.ui.components.TextAction
 import dev.yxuan.commit.ui.components.TextTabs
 import dev.yxuan.commit.ui.components.TimePickerSheet
 import dev.yxuan.commit.ui.components.WeekdayToggles
+import dev.yxuan.commit.ui.components.RichTextField
 import dev.yxuan.commit.ui.components.WheelPicker
 import dev.yxuan.commit.ui.format.DueLabels
 import dev.yxuan.commit.ui.theme.Commit
@@ -68,8 +69,9 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /**
- * Title, commitment, due and repeat fields, shared by the quick-add popup ([compact]: the spec's
- * popup, interval repeat only) and the todo editor (also weekday repeat and reminder lead time).
+ * Title, description, commitment, due and repeat fields, shared by the quick-add popup ([compact]: the spec's
+ * popup, interval repeat only) and the todo editor (also description, weekday repeat and reminder
+ * lead time).
  */
 @Composable
 fun TodoForm(
@@ -90,6 +92,9 @@ fun TodoForm(
     compact: Boolean = false,
     titleFocusRequester: FocusRequester? = null,
     onDone: (() -> Unit)? = null,
+    /** Shown in the full form only; null hides the field. */
+    description: String? = null,
+    onDescriptionChange: (String) -> Unit = {},
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         CommitTextField(
@@ -100,6 +105,14 @@ fun TodoForm(
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
             modifier = if (titleFocusRequester != null) Modifier.focusRequester(titleFocusRequester) else Modifier,
         )
+        if (!compact && description != null) {
+            RichTextField(
+                value = description,
+                onValueChange = onDescriptionChange,
+                label = "Description",
+                placeholder = "Optional",
+            )
+        }
         CommitmentField(commitments, commitmentId, onCommitmentChange)
         DueField(due, onDueChange, onReminderLeadChange)
         if (!compact && due?.time != null) LeadField(reminderLeadMinutes, onReminderLeadChange)

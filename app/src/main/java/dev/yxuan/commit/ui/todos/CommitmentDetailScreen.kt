@@ -130,6 +130,7 @@ fun CommitmentDetailScreen(
                         onCheckedChange = { viewModel.setDone(row.item.todo.id, it) },
                         onClick = { onEditTodo(row.item.todo.id) },
                         secondLine = row.second,
+                        description = row.item.todo.description,
                         modifier = Modifier.padding(horizontal = Space.screenSide).animateItem(),
                     )
                 }

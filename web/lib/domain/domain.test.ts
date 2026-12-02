@@ -38,7 +38,7 @@ function chore(interval: number | null, opts: Partial<Todo> = {}): Todo {
   return {
     id: "t", user_id: "u", updated_at: 0, deleted: 0, commitment_id: "c", title: "Laundry",
     due_at: null, has_time: 0, done_at: null, recur_interval_days: interval,
-    recur_days: null, reminder_lead_minutes: null, last_done_at: null, ...opts,
+    recur_days: null, reminder_lead_minutes: null, description: null, last_done_at: null, ...opts,
   };
 }
 

@@ -391,6 +391,7 @@ internal fun LazyListScope.timeSections(rows: List<AgendaRow>, onEdit: (String) 
                 onClick = { onEdit(i.todo.id) },
                 secondLine = second,
                 secondLineColor = lerp(Commit.colors.muted, Color(r.commitment.color), 0.35f),
+                description = i.todo.description,
                 modifier = Modifier.animateItem(),
             )
         }

@@ -179,6 +179,8 @@ fun TodoRow(
     secondLine: String? = null,
     minHeight: Dp = Space.rowApp,
     secondLineColor: Color? = null,
+    /** The todo's description: its first line, under the title. */
+    description: String? = null,
 ) {
     val c = Commit.colors
     val t = Commit.type
@@ -203,6 +205,10 @@ fun TodoRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val note = description?.lineSequence()?.firstOrNull { it.isNotBlank() }?.let { dev.yxuan.commit.domain.RichText.plain(it).trim() }
+                if (!note.isNullOrEmpty()) {
+                    Text(note, style = t.meta, color = if (checked) c.muted.copy(alpha = 0.7f) else c.textStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 if (!secondLine.isNullOrEmpty()) {
                     Text(secondLine, style = t.meta, color = secondLineColor ?: c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
