@@ -30,6 +30,8 @@ object RecapNotification {
             recap.kind.ordinal + 100,
             Intent(context, MainActivity::class.java)
                 .putExtra(MainActivity.EXTRA_OPEN_RECAP, recap.kind.name)
+                // When it was sent, so a tap the next morning opens this recap, not a new day's.
+                .putExtra(MainActivity.EXTRA_RECAP_AT, System.currentTimeMillis())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

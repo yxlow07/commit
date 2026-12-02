@@ -60,6 +60,9 @@ import dev.yxuan.commit.ui.todos.CommitmentDetailScreen
 import dev.yxuan.commit.ui.todos.TodoEditorScreen
 import dev.yxuan.commit.ui.workout.LiveWorkoutScreen
 import dev.yxuan.commit.ui.workout.RoutineEditorScreen
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
 
@@ -112,7 +115,12 @@ class MainActivity : ComponentActivity() {
         // Workouts live on Today now.
         if (getBooleanExtra(EXTRA_OPEN_WORKOUTS, false)) return TodayRoute()
         getStringExtra(EXTRA_OPEN_RECAP)?.let { kind ->
-            if (RecapKind.entries.any { it.name == kind }) return RecapRoute(kind)
+            if (RecapKind.entries.none { it.name == kind }) return null
+            val at = getLongExtra(EXTRA_RECAP_AT, RecapRoute.NO_TIME)
+            val sentToday = at == RecapRoute.NO_TIME ||
+                Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate() == LocalDate.now()
+            // Sent today: the live recap. Sent on an earlier day: that recap, as of when it was sent.
+            return if (sentToday) RecapRoute(kind) else RecapRoute(kind, at = at)
         }
         return null
     }
@@ -136,6 +144,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_SESSION = "open_session"
         const val EXTRA_OPEN_WORKOUTS = "open_workouts"
         const val EXTRA_OPEN_RECAP = "open_recap"
+        /** Epoch millis the recap notification was posted. */
+        const val EXTRA_RECAP_AT = "recap_at"
         const val EXTRA_NEW_COMMITMENT = "new_commitment"
         private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
     }

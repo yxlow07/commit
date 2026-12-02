@@ -42,7 +42,9 @@ import dev.yxuan.commit.ui.theme.tnum
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -52,7 +54,9 @@ class RecapViewModel(savedStateHandle: SavedStateHandle, repo: RecapRepository) 
     /** The day under review (from the History grid), or null for today's live recap. */
     val day: LocalDate? = route.epochDay.takeIf { it != RecapRoute.NO_DAY }?.let(LocalDate::ofEpochDay)
     /** Live: rebuilt on every change to todos, completions and workouts, not just when first opened. */
-    val recap: StateFlow<Recap?> = repo.observe(kind, day).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** When the notification that opened this was sent, if that was on an earlier day. */
+    val at: Instant? = route.at.takeIf { it != RecapRoute.NO_TIME }?.let(Instant::ofEpochMilli)
+    val recap: StateFlow<Recap?> = repo.observe(kind, day, at).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }
 
 /**
@@ -67,6 +71,8 @@ fun RecapScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: Re
     val title = when {
         viewModel.day == LocalDate.now() -> "Today"
         viewModel.day != null -> viewModel.day.format(DateTimeFormatter.ofPattern("EEE d MMMM", Locale.getDefault()))
+        viewModel.at != null -> (if (viewModel.kind == RecapKind.MORNING) "Morning, " else "Night, ") +
+            viewModel.at.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEE d MMMM", Locale.getDefault()))
         viewModel.kind == RecapKind.MORNING -> "Morning recap"
         else -> "Night recap"
     }

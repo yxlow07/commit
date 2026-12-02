@@ -26,11 +26,15 @@ data class SessionDetailRoute(val id: String)
 
 /**
  * Recap screen; [kind] is a `RecapKind` name. With [epochDay] (from the History grid) it reviews that
- * day instead: what got done, the workouts, what was due and is still open.
+ * day instead: what got done, the workouts, what was due and is still open. With [at] (epoch millis,
+ * from a notification tapped on a later day) it shows the [kind] recap as it was built at that time.
  */
 @Serializable
-data class RecapRoute(val kind: String, val epochDay: Long = NO_DAY) {
-    companion object { const val NO_DAY = Long.MIN_VALUE }
+data class RecapRoute(val kind: String, val epochDay: Long = NO_DAY, val at: Long = NO_TIME) {
+    companion object {
+        const val NO_DAY = Long.MIN_VALUE
+        const val NO_TIME = Long.MIN_VALUE
+    }
 }
 
 /** Edit an existing todo ([todoId] set) or create one in [commitmentId]. */
