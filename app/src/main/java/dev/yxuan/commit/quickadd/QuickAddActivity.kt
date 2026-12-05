@@ -138,7 +138,7 @@ class QuickAddActivity : ComponentActivity() {
                     if (canSave && target != null) {
                         saving = true
                         lifecycleScope.launch {
-                            if (editing == null) container.todoRepository.add(target, title, due, repeatDays)
+                            if (editing == null) container.todoRepository.add(target, title, due, repeatDays, description = description)
                             else container.todoRepository.update(editing, title, target, due, repeatDays, recurDays, lead, description)
                             finish()
                         }

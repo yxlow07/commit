@@ -1,12 +1,12 @@
 package dev.yxuan.commit.ui.components
 
+import dev.yxuan.commit.ui.theme.SquircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -108,7 +108,7 @@ fun Modifier.reorderDrag(state: ReorderState, id: String, group: List<String>, o
 /** The dragged row: above the others, under the finger, slightly larger, on a surface with a shadow. */
 fun Modifier.reorderLift(state: ReorderState, id: String): Modifier = composed {
     val lifted = state.dragging == id
-    val shape = RoundedCornerShape(Commit.shapes.button)
+    val shape = SquircleShape(Commit.shapes.button)
     val surface = Commit.colors.surface
     this
         .then(if (lifted) Modifier.zIndex(1f) else Modifier)

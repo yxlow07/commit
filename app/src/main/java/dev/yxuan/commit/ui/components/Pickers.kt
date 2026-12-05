@@ -1,5 +1,6 @@
 package dev.yxuan.commit.ui.components
 
+import dev.yxuan.commit.ui.theme.SquircleShape
 import androidx.compose.foundation.background
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.onSizeChanged
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -113,7 +113,7 @@ fun WeekdayToggles(mask: Int, onChange: (Int) -> Unit, modifier: Modifier = Modi
                 Modifier
                     .weight(1f)
                     .height(44.dp)
-                    .clip(RoundedCornerShape(Commit.shapes.button))
+                    .clip(SquircleShape(Commit.shapes.button))
                     .background(if (on) c.ink else c.fill)
                     .toggleable(value = on, role = Role.Checkbox) {
                         val next = Weekdays.toggle(mask, day)
@@ -144,7 +144,7 @@ private val MINUTES = (0..59).toList()
 fun TimeWheels(hour: Int, minute: Int, onChange: (Int, Int) -> Unit, modifier: Modifier = Modifier) {
     val c = Commit.colors
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(Modifier.width(184.dp).height(36.dp).background(c.fill, RoundedCornerShape(10.dp)))
+        Box(Modifier.width(184.dp).height(36.dp).background(c.fill, SquircleShape(Commit.shapes.field)))
         Row(verticalAlignment = Alignment.CenterVertically) {
             WheelPicker(
                 values = HOURS, value = hour, onValueChange = { onChange(it, minute) },
@@ -195,7 +195,7 @@ fun DateWheels(date: LocalDate, onChange: (LocalDate) -> Unit, modifier: Modifie
         onChange(LocalDate.of(year, month, day.coerceAtMost(len)))
     }
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(Modifier.width(248.dp).height(36.dp).background(c.fill, RoundedCornerShape(10.dp)))
+        Box(Modifier.width(248.dp).height(36.dp).background(c.fill, SquircleShape(Commit.shapes.field)))
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Re-created when the month's length changes, so the wheel's list matches.
             key(date.lengthOfMonth()) {

@@ -1,5 +1,6 @@
 package dev.yxuan.commit.ui.settings
 
+import dev.yxuan.commit.ui.theme.SquircleShape
 import android.content.ContentResolver
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -209,13 +209,13 @@ private fun Preview(theme: ActiveTheme) {
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Commit.shapes.preview))
+            .clip(SquircleShape(radius + 20.dp)) // outer = inner (the mini widget) + padding
             .background(wall)
             .padding(20.dp)
             .semantics(mergeDescendants = true) { contentDescription = "Preview of ${theme.spec.name}" },
     ) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(radius)).background(t.surface).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            Modifier.fillMaxWidth().clip(SquircleShape(radius)).background(t.surface).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {

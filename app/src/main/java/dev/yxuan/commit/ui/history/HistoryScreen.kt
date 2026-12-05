@@ -1,5 +1,6 @@
 package dev.yxuan.commit.ui.history
 
+import dev.yxuan.commit.ui.theme.SquircleShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -191,7 +191,7 @@ private fun Heatmap(rows: List<CompletionRow>, clock: Clock, onOpenDay: (LocalDa
                         val level = if (n == 0 || max == 0) 0 else ceil(n * 4.0 / max).toInt().coerceIn(1, 4)
                         val future = day.isAfter(today)
                         Box(
-                            Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(Commit.shapes.heatCell))
+                            Modifier.weight(1f).aspectRatio(1f).clip(SquircleShape(Commit.shapes.heatCell))
                                 .background(if (future) c.background else shades[level])
                                 .then(
                                     if (future) Modifier
@@ -218,7 +218,7 @@ private fun Heatmap(rows: List<CompletionRow>, clock: Clock, onOpenDay: (LocalDa
             ) {
                 Text("Less", style = Commit.type.micro, color = c.muted)
                 Box(
-                    Modifier.width(88.dp).height(8.dp).clip(RoundedCornerShape(4.dp))
+                    Modifier.width(88.dp).height(8.dp).clip(SquircleShape(4.dp))
                         .background(Brush.horizontalGradient(shades))
                 )
                 Text("More", style = Commit.type.micro, color = c.muted)

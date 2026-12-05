@@ -1,5 +1,8 @@
 package dev.yxuan.commit.ui.components
 
+import dev.yxuan.commit.ui.theme.CommitShapes
+import dev.yxuan.commit.ui.theme.LocalCommitShapes
+import dev.yxuan.commit.ui.theme.SquircleShape
 import androidx.compose.foundation.background
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
@@ -13,7 +16,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,11 +81,13 @@ fun DialogPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Commit.colors
-    val shape = RoundedCornerShape(Commit.shapes.panel)
+    val shapes = Commit.shapes
+    val shape = SquircleShape(shapes.panel)
     // On a see-through panel the usual light `fill` all but vanishes, so boxes (fields, pills, wheel
     // bands) get a stronger, solid tint of `ink` there; solid so nothing behind shows through them.
     val inner = if (glass == Glass.None) c else c.copy(fill = c.ink.copy(alpha = if (c.isDark) 0.2f else 0.13f).compositeOver(c.surface))
-    CompositionLocalProvider(LocalCommitColors provides inner) {
+    // Everything inside keeps concentric corners: inner radius = panel radius − the panel's padding.
+    CompositionLocalProvider(LocalCommitColors provides inner, LocalCommitShapes provides shapes.inside(shapes.panel, CommitShapes.PANEL_PADDING)) {
     Column(
         modifier
             .fillMaxWidth()
@@ -95,7 +99,7 @@ fun DialogPanel(
                     .border(1.dp, Color.White.copy(alpha = if (c.isDark) 0.16f else 0.65f), shape)
             )
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 20.dp),
+            .padding(start = CommitShapes.PANEL_PADDING, end = CommitShapes.PANEL_PADDING, top = 24.dp, bottom = CommitShapes.PANEL_PADDING),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Text(title, style = Commit.type.titleDialog, color = c.ink, modifier = Modifier.semantics { heading() })

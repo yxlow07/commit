@@ -1,8 +1,8 @@
 package dev.yxuan.commit.ui.todos
 
+import dev.yxuan.commit.ui.theme.SquircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
@@ -92,7 +92,7 @@ fun TodoForm(
     compact: Boolean = false,
     titleFocusRequester: FocusRequester? = null,
     onDone: (() -> Unit)? = null,
-    /** Shown in the full form only; null hides the field. */
+    /** Shown in both forms (quick add and the editor); null hides the field. */
     description: String? = null,
     onDescriptionChange: (String) -> Unit = {},
 ) {
@@ -105,7 +105,7 @@ fun TodoForm(
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
             modifier = if (titleFocusRequester != null) Modifier.focusRequester(titleFocusRequester) else Modifier,
         )
-        if (!compact && description != null) {
+        if (description != null) {
             RichTextField(
                 value = description,
                 onValueChange = onDescriptionChange,
@@ -279,7 +279,7 @@ private fun RepeatField(
                     val (n, unit) = IntervalUnit.split(days)
                     val numbers = if (unit == IntervalUnit.DAY) DAY_NUMBERS else UNIT_NUMBERS
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Box(Modifier.width(200.dp).height(36.dp).background(c.fill, RoundedCornerShape(10.dp)))
+                        Box(Modifier.width(200.dp).height(36.dp).background(c.fill, SquircleShape(Commit.shapes.field)))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             key(unit) {
                                 WheelPicker(

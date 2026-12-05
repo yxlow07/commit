@@ -128,11 +128,10 @@ class CommitWidget : GlanceAppWidget() {
             val selected = tabs.firstOrNull { it.id == selectedId }
             val colors = remember(theme) { WidgetColors.of(theme) }
 
-            CompositionLocalProvider(LocalWidgetColors provides colors) {
-                val panel = GlanceModifier.fillMaxSize().appWidgetBackground().background(colors.panel)
-                    .let { if (theme.usesSystemRadius()) it.cornerRadius(android.R.dimen.system_app_widget_background_radius) else it.cornerRadius(theme.spec.cornerRadius.dp) }
-                    .padding(start = 20.dp, end = 6.dp, top = 16.dp, bottom = 14.dp)
-                Column(panel) {
+            val radius = widgetRadius(theme)
+            CompositionLocalProvider(LocalWidgetColors provides colors, LocalWidgetButtonRadius provides buttonRadiusFor(radius)) {
+              SquirclePanel(radius, colors.panel, colors.surface, PANEL_ALPHA, GlanceModifier.fillMaxSize().appWidgetBackground()) {
+                Column(GlanceModifier.fillMaxSize().padding(start = 20.dp, end = 6.dp, top = 16.dp, bottom = WIDGET_BOTTOM_PADDING)) {
                     if (tabs.isEmpty()) {
                         NoCommitments()
                         return@Column
@@ -154,6 +153,7 @@ class CommitWidget : GlanceAppWidget() {
                         TodoArea(selected, shown, clock)
                     }
                 }
+              }
             }
         }
     }
@@ -412,11 +412,12 @@ private fun AddButton(commitmentId: String?) {
     val c = LocalWidgetColors.current
     val params = if (commitmentId == null) actionParametersOf() else actionParametersOf(CommitmentIdParam to commitmentId)
     Box(
-        GlanceModifier.size(44.dp).cornerRadius(WIDGET_BUTTON_RADIUS).background(c.ink)
+        GlanceModifier.size(44.dp)
             .clickable(actionStartActivity<QuickAddActivity>(params))
             .semantics { contentDescription = "Add todo" },
         contentAlignment = Alignment.Center,
     ) {
+        SquircleTile(44.dp, LocalWidgetButtonRadius.current, c.ink)
         Image(ImageProvider(R.drawable.widget_plus), contentDescription = null, colorFilter = ColorFilter.tint(c.onInk), modifier = GlanceModifier.size(18.dp))
     }
     Spacer(GlanceModifier.width(6.dp))

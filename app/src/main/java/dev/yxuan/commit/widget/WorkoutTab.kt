@@ -109,9 +109,6 @@ private fun RoutineRow(r: RoutineSummary, planned: Boolean) {
     }
 }
 
-/** Corner radius of every widget button (matches the app's button token). */
-internal val WIDGET_BUTTON_RADIUS = 12.dp
-
 /** From this height the full panel has room for the workout time as a centred headline between sets. */
 internal val HERO_TIMER_HEIGHT = 340.dp
 
@@ -367,22 +364,25 @@ private fun Stepper(value: String, unit: String, action: Class<out ActionCallbac
 private fun StepButton(icon: Int, label: String, action: Action) {
     val c = LocalWidgetColors.current
     Box(
-        GlanceModifier.size(44.dp).cornerRadius(WIDGET_BUTTON_RADIUS).background(c.fill).clickable(action).semantics { contentDescription = label },
+        GlanceModifier.size(44.dp).clickable(action).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
+        SquircleTile(44.dp, LocalWidgetButtonRadius.current, c.fill)
         Image(ImageProvider(icon), contentDescription = null, colorFilter = ColorFilter.tint(c.ink), modifier = GlanceModifier.size(20.dp))
     }
 }
 
-/** Primary (`ink`) or secondary (`fill`) button, 48 dp tall, 12 dp corners. */
+/** Primary (`ink`) or secondary (`fill`) button, 48 dp tall, squircle corners concentric with the panel. */
 @Composable
 internal fun WidgetButton(text: String, action: Action, primary: Boolean, modifier: GlanceModifier = GlanceModifier, height: androidx.compose.ui.unit.Dp = 48.dp) {
     val c = LocalWidgetColors.current
-    Box(
-        modifier.height(height).cornerRadius(WIDGET_BUTTON_RADIUS).background(if (primary) c.ink else c.fill).padding(horizontal = 18.dp).clickable(action),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, maxLines = 1, style = TextStyle(color = if (primary) c.onInk else c.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium))
+    Box(modifier.height(height).clickable(action), contentAlignment = Alignment.Center) {
+        SquircleFill(height, LocalWidgetButtonRadius.current, if (primary) c.ink else c.fill)
+        Text(
+            text, maxLines = 1,
+            style = TextStyle(color = if (primary) c.onInk else c.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            modifier = GlanceModifier.padding(horizontal = 18.dp),
+        )
     }
 }
 

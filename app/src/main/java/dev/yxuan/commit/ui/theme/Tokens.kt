@@ -85,18 +85,39 @@ data class CommitType(
 /** Tabular figures, for every time, date, count and weight. */
 fun TextStyle.tnum(): TextStyle = copy(fontFeatureSettings = "tnum")
 
-/** Corner radii from the spec ("Spacing and shape"); [panel] (widget and dialog) comes from the theme. */
+/**
+ * Corner radii (all drawn as squircles, see [SquircleShape]); [panel] (widget and dialog) comes
+ * from the theme. Nested boxes follow outer = inner + padding, so corners stay concentric:
+ * [inside] gives the radii for content sitting [padding] inside a box of radius [panel].
+ */
 @Immutable
 data class CommitShapes(
-    val panel: Dp = 28.dp,
-    val preview: Dp = 24.dp,
+    val panel: Dp = 32.dp,
     val field: Dp = 12.dp,
-    /** All buttons (text, round add, steppers): 12 dp, softer than the spec's fully rounded pills. */
+    /** All buttons (text, round add, steppers). */
     val button: Dp = 12.dp,
-    val segmentTrack: Dp = 14.dp,
-    val segment: Dp = 11.dp,
+    val segmentTrack: Dp = 12.dp,
+    /** The selected segment sits [SEGMENT_INSET] inside the track. */
+    val segment: Dp = segmentTrack - SEGMENT_INSET,
     val heatCell: Dp = 3.dp,
-)
+) {
+    /** Radii for content [padding] inside a box with corners of [outer]: inner = outer − padding. */
+    fun inside(outer: Dp, padding: Dp): CommitShapes {
+        val inner = (outer - padding).coerceAtLeast(MIN_INNER)
+        return copy(field = inner, button = inner, segmentTrack = inner, segment = (inner - SEGMENT_INSET).coerceAtLeast(2.dp))
+    }
+
+    /** A box of [inner] radius with [padding] around it: outer = inner + padding. */
+    fun around(inner: Dp, padding: Dp): Dp = inner + padding
+
+    companion object {
+        val SEGMENT_INSET = 3.dp
+        /** Below this, inner corners stop following a small outer radius and just stay soft. */
+        val MIN_INNER = 4.dp
+        /** Dialog panels' side and bottom padding. */
+        val PANEL_PADDING = 20.dp
+    }
+}
 
 /** Spacing steps (4, 8, 12, 16, 20, 24, 36, 48) and the spec's fixed sizes. */
 object Space {

@@ -1,5 +1,6 @@
 package dev.yxuan.commit.ui.components
 
+import dev.yxuan.commit.ui.theme.SquircleShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.contextmenu.builder.item
@@ -113,9 +113,9 @@ fun RichTextField(
                     Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
-                        .clip(RoundedCornerShape(Commit.shapes.field))
+                        .clip(SquircleShape(Commit.shapes.field))
                         .background(c.fill)
-                        .then(if (focused) Modifier.border(2.dp, c.ink, RoundedCornerShape(Commit.shapes.field)) else Modifier)
+                        .then(if (focused) Modifier.border(2.dp, c.ink, SquircleShape(Commit.shapes.field)) else Modifier)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
                     if (field.text.isEmpty() && placeholder != null) Text(placeholder, style = t.body, color = c.muted)
@@ -166,7 +166,7 @@ private fun FormatButton(label: String, glyph: AnnotatedString, on: Boolean, onC
     Box(
         Modifier
             .size(40.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(SquircleShape(Commit.shapes.button))
             .background(if (on) c.ink else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label; selected = on },

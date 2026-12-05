@@ -46,7 +46,7 @@ data class ThemeSpec(
 
 /** The design spec's Light and Dark palettes. Missing theme values come from here. */
 object ThemeDefaults {
-    const val CORNER_RADIUS = 28f
+    const val CORNER_RADIUS = 32f
 
     val light = ThemeColors(
         ink = 0xFF1F2123.toInt(), onInk = 0xFFFFFFFF.toInt(), textStrong = 0xFF45474B.toInt(), muted = 0xFF6B6E73.toInt(),
@@ -119,7 +119,7 @@ object ThemeParser {
         var radius = ThemeDefaults.CORNER_RADIUS
         when (val shape = root["shape"]) {
             null -> Unit
-            !is JsonObject -> errors += "shape must be an object, like { \"cornerRadius\": 28 }."
+            !is JsonObject -> errors += "shape must be an object, like { \"cornerRadius\": 32 }."
             else -> shape["cornerRadius"]?.let { r ->
                 val value = (r as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
                 if (value == null || value < 0 || value > MAX_RADIUS) errors += "shape.cornerRadius must be a number from 0 to 40."

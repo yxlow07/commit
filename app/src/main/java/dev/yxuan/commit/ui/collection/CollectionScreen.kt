@@ -1,5 +1,6 @@
 package dev.yxuan.commit.ui.collection
 
+import dev.yxuan.commit.ui.theme.SquircleShape
 import android.content.ContentResolver
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -370,10 +370,16 @@ fun CollectionScreen(onBack: () -> Unit, viewModel: CollectionViewModel = viewMo
     }
 }
 
+/** The card's check: a disc [CHECK_SIZE] across, [CHECK_INSET] from the corner. */
+private val CHECK_SIZE = 26.dp
+private val CHECK_INSET = 8.dp
+/** Concentric with the check: outer = inner (the disc's radius) + padding (its inset). */
+private val CARD_RADIUS = CHECK_SIZE / 2 + CHECK_INSET
+
 @Composable
 private fun ProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Commit.colors.track)) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(color))
+    Box(modifier.fillMaxWidth().height(6.dp).clip(SquircleShape(3.dp)).background(Commit.colors.track)) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(6.dp).clip(SquircleShape(3.dp)).background(color))
     }
 }
 
@@ -437,7 +443,7 @@ private fun SortMenu(current: CollectionSort, onSort: (CollectionSort) -> Unit, 
     var menu by remember { mutableStateOf(false) }
     Box(modifier) {
         TextAction(CollectionSorting.label(current) + " ▾", onClick = { menu = true }, muted = true)
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = SquircleShape(Commit.shapes.field)) {
             CollectionSort.entries.forEach { s ->
                 DropdownMenuItem(
                     text = { Text(CollectionSorting.label(s), style = t.body, color = c.ink) },
@@ -469,7 +475,7 @@ private fun ItemCard(item: CollectionItemEntity, file: File?, photoVersion: Int,
                 stateDescription = if (item.collected) "Collected" else "Missing"
             },
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(c.fill)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(SquircleShape(CARD_RADIUS)).background(c.fill)) {
             Box(Modifier.fillMaxSize().alpha(if (item.collected) 1f else 0.45f), contentAlignment = Alignment.Center) {
                 if (file != null) {
                     // Keyed on the file's modified time, so a replaced photo isn't served from the cache.
@@ -484,7 +490,7 @@ private fun ItemCard(item: CollectionItemEntity, file: File?, photoVersion: Int,
                 }
             }
             Box(
-                Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp).clip(CircleShape)
+                Modifier.align(Alignment.TopEnd).padding(CHECK_INSET).size(CHECK_SIZE).clip(CircleShape)
                     .background(if (item.collected) c.ink else c.surface.copy(alpha = 0.85f))
                     .then(if (item.collected) Modifier else Modifier.border(1.5.dp, c.ink, CircleShape)),
                 contentAlignment = Alignment.Center,
@@ -581,7 +587,7 @@ private fun ItemDialog(
             FieldLabel("Photo")
             if (shown != null) {
                 AsyncImage(model = shown, contentDescription = "Photo", contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(120.dp).clip(RoundedCornerShape(16.dp)).background(c.fill))
+                    modifier = Modifier.size(120.dp).clip(SquircleShape(Commit.shapes.field)).background(c.fill))
                 Spacer(Modifier.height(Space.s))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {

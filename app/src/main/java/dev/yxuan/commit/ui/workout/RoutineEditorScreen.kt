@@ -4,7 +4,6 @@ import dev.yxuan.commit.ui.components.Stepper
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import dev.yxuan.commit.ui.components.WheelPicker

@@ -1,5 +1,6 @@
 package dev.yxuan.commit.ui.workout
 
+import dev.yxuan.commit.ui.theme.SquircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,7 +61,7 @@ fun LiveWorkoutBar(
         modifier
             .fillMaxWidth()
             .padding(horizontal = Space.m, vertical = Space.xs)
-            .clip(RoundedCornerShape(Commit.shapes.button))
+            .clip(SquircleShape(Commit.shapes.button))
             .background(c.ink)
             .clickable(role = Role.Button, onClickLabel = "Open workout", onClick = onOpen)
             .heightIn(min = 56.dp)

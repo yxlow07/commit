@@ -11,6 +11,9 @@ import dev.yxuan.commit.domain.theme.ThemeColors
 import dev.yxuan.commit.domain.theme.ThemeDefaults
 import dev.yxuan.commit.domain.theme.ThemeMode
 
+/** How opaque the widget panel is. */
+const val PANEL_ALPHA = 0.72f
+
 /**
  * The design tokens as Glance colours: day/night pairs, so the widget follows the system's dark
  * mode with the theme's dark set (Automatic and imported themes), or stays fixed (Light / Dark).
@@ -58,7 +61,7 @@ data class WidgetColors(
                 faint = p { it.faint }, track = p { it.track }, fill = p { it.fill }, surface = p { it.surface },
                 danger = p { it.danger },
                 tabIdle = p { it.faint },
-                panel = ColorProvider(day = Color(day.surface).copy(alpha = 0.72f), night = Color(night.surface).copy(alpha = 0.72f)),
+                panel = ColorProvider(day = Color(day.surface).copy(alpha = PANEL_ALPHA), night = Color(night.surface).copy(alpha = PANEL_ALPHA)),
                 tabDash = ColorProvider(day = Color(day.ink).copy(alpha = 0.22f), night = Color(night.ink).copy(alpha = 0.3f)),
                 mutedDay = Color(day.muted), mutedNight = Color(night.muted),
             )

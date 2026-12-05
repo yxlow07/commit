@@ -1,5 +1,6 @@
 package dev.yxuan.commit.ui.components
 
+import dev.yxuan.commit.ui.theme.SquircleShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -43,7 +44,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -227,7 +227,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     Box(
         modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(Commit.shapes.button))
+            .clip(SquircleShape(Commit.shapes.button))
             // Disabled through colour, not Modifier.alpha: an alpha layer that changes inside a
             // dialog window wasn't redrawn, so the button vanished once it became enabled.
             .background(if (enabled) c.ink else lerp(c.surface, c.ink, 0.4f))
@@ -245,7 +245,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
     Box(
         modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(Commit.shapes.button))
+            .clip(SquircleShape(Commit.shapes.button))
             .background(c.fill)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 22.dp),
@@ -262,7 +262,7 @@ fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     Box(
         modifier
             .heightIn(min = Space.touch)
-            .clip(RoundedCornerShape(Commit.shapes.button))
+            .clip(SquircleShape(Commit.shapes.button))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
@@ -282,7 +282,7 @@ fun PrimaryRoundButton(onClick: () -> Unit, contentDescription: String, modifier
     Box(
         modifier
             .size(size)
-            .clip(RoundedCornerShape(Commit.shapes.button))
+            .clip(SquircleShape(Commit.shapes.button))
             .background(c.ink)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
@@ -307,7 +307,7 @@ fun IconTileButton(glyph: Glyph, onClick: () -> Unit, contentDescription: String
     Box(
         modifier
             .size(Space.touch)
-            .clip(RoundedCornerShape(Commit.shapes.button))
+            .clip(SquircleShape(Commit.shapes.button))
             .background(c.fill)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
@@ -323,7 +323,7 @@ fun IconAction(glyph: Glyph, contentDescription: String, onClick: () -> Unit, mo
     Box(
         modifier
             .size(Space.touch)
-            .clip(RoundedCornerShape(Commit.shapes.button))
+            .clip(SquircleShape(Commit.shapes.button))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
@@ -382,7 +382,7 @@ private fun StepButton(glyph: Glyph, label: String, onClick: () -> Unit) {
     Box(
         Modifier
             .size(Space.touch)
-            .clip(RoundedCornerShape(Commit.shapes.button))
+            .clip(SquircleShape(Commit.shapes.button))
             .background(c.fill)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
@@ -404,7 +404,7 @@ fun SetProgress(setNo: Int, total: Int, modifier: Modifier = Modifier, label: St
                     n == setNo -> c.faint
                     else -> c.track
                 }
-                Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(color))
+                Box(Modifier.weight(1f).height(4.dp).clip(SquircleShape(2.dp)).background(color))
             }
         }
         Text(label, style = Commit.type.meta.tnum(), color = c.muted)
@@ -458,7 +458,7 @@ fun <T> SegmentedControl(
     Box(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(sh.segmentTrack))
+            .clip(SquircleShape(sh.segmentTrack))
             .background(c.fill)
             .then(if (scrollable) Modifier.horizontalScroll(scroll) else Modifier)
             .padding(3.dp),
@@ -469,8 +469,8 @@ fun <T> SegmentedControl(
                     .offset { IntOffset(x.value.roundToInt(), 0) }
                     .width(with(density) { w.value.toDp() })
                     .height(42.dp)
-                    .shadow(1.dp, RoundedCornerShape(sh.segment), ambientColor = c.ink.copy(alpha = 0.12f), spotColor = c.ink.copy(alpha = 0.12f))
-                    .clip(RoundedCornerShape(sh.segment))
+                    .shadow(1.dp, SquircleShape(sh.segment), ambientColor = c.ink.copy(alpha = 0.12f), spotColor = c.ink.copy(alpha = 0.12f))
+                    .clip(SquircleShape(sh.segment))
                     .background(c.surface)
             )
         }
@@ -501,7 +501,7 @@ private fun Segment(text: String, on: Boolean, onClick: () -> Unit, modifier: Mo
     Box(
         modifier
             .height(42.dp)
-            .clip(RoundedCornerShape(sh.segment))
+            .clip(SquircleShape(sh.segment))
             .selectable(selected = on, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -557,9 +557,9 @@ fun CommitTextField(
                     Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
-                        .clip(RoundedCornerShape(Commit.shapes.field))
+                        .clip(SquircleShape(Commit.shapes.field))
                         .background(c.fill)
-                        .then(if (focused) Modifier.border(2.dp, c.ink, RoundedCornerShape(Commit.shapes.field)) else Modifier)
+                        .then(if (focused) Modifier.border(2.dp, c.ink, SquircleShape(Commit.shapes.field)) else Modifier)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart,
                 ) {
@@ -578,7 +578,7 @@ fun FieldButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     Box(
         modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(Commit.shapes.field))
+            .clip(SquircleShape(Commit.shapes.field))
             .background(c.fill)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
@@ -629,7 +629,7 @@ fun TextTabs(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(label, style = style.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Normal), color = if (on) c.ink else c.muted, maxLines = 1)
                         Spacer(Modifier.height(4.dp))
-                        Box(Modifier.width(18.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(if (on) c.ink.copy(alpha = if (c.isDark) 0.3f else 0.22f) else Color.Transparent))
+                        Box(Modifier.width(18.dp).height(2.dp).clip(SquircleShape(1.dp)).background(if (on) c.ink.copy(alpha = if (c.isDark) 0.3f else 0.22f) else Color.Transparent))
                     }
                 } else {
                     Text(label, style = style.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Normal), color = if (on) c.ink else c.muted, maxLines = 1)
