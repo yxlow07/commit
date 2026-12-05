@@ -43,6 +43,12 @@ class CollectionRepository(
     fun observeGroups(commitmentId: String): Flow<List<CollectionGroupEntity>> = dao.observeGroups(commitmentId)
     fun observeItems(commitmentId: String): Flow<List<CollectionItemEntity>> = dao.observeItems(commitmentId)
     fun observeProgress(): Flow<List<CollectionProgress>> = dao.observeProgress()
+    fun observeForWidget(): Flow<List<dev.yxuan.commit.data.db.dao.CollectionWidgetItem>> = dao.observeForWidget()
+
+    /** Sets whether an item is collected; doing it twice changes nothing (a widget tap can repeat). */
+    suspend fun setCollected(itemId: String, collected: Boolean) {
+        if (dao.getItem(itemId)?.collected == !collected) toggle(itemId)
+    }
 
     // ---- Groups ----
 

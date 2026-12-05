@@ -10,7 +10,7 @@ import java.util.UUID
 
 /**
  * Lists (a commitment of type LIST): entries with a title, notes and a place. They are not todos, so
- * they never reach the Agenda, widget, alarms or recaps. Every write marks rows dirty and calls
+ * they never reach the Agenda, alarms or recaps. Every write marks rows dirty and calls
  * [listener], so sync uploads it.
  */
 class ListRepository(
@@ -22,6 +22,7 @@ class ListRepository(
 
     fun observeItems(commitmentId: String): Flow<List<ListItemEntity>> = dao.observeItems(commitmentId)
     fun observeProgress(): Flow<List<ListProgress>> = dao.observeProgress()
+    fun observeForWidget(since: Long): Flow<List<ListItemEntity>> = dao.observeForWidget(since)
 
     /** Adds an entry at the end of the list ([itemId] null) or updates one. A blank title saves nothing. */
     suspend fun save(itemId: String?, commitmentId: String, title: String, description: String?, place: Place?) {

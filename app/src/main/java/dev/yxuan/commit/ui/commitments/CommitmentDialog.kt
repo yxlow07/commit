@@ -62,8 +62,8 @@ fun CommitSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier:
 }
 
 /**
- * Create (initial = null) or edit a commitment (F1.1–F1.3): name, type on create; on edit also
- * "Show on widget" and archive. Reordering is on Today: hold a commitment and drag it.
+ * Create (initial = null) or edit a commitment (F1.1–F1.3): name, type on create, and "Show on
+ * widget"; on edit also archive (and, for a workout, adding a routine). Reordering is on Today: hold a commitment and drag it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -72,14 +72,16 @@ fun CommitmentDialog(
     onDismiss: () -> Unit,
     onSave: (name: String, type: CommitmentType, color: Int, showInWidget: Boolean) -> Unit,
     onArchive: (() -> Unit)? = null,
-    /** The type a new commitment starts as (e.g. Collection from the Collections section's +). */
-    initialType: CommitmentType = CommitmentType.STANDARD,
+    /** Workouts only: saves, then asks for a new routine. */
+    onAddRoutine: (() -> Unit)? = null,
 ) {
     val c = Commit.colors
     var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
     var color by rememberSaveable { mutableStateOf(initial?.color ?: CommitmentPalette.first()) }
-    var type by rememberSaveable { mutableStateOf(initial?.type ?: initialType) }
-    var showInWidget by rememberSaveable { mutableStateOf(initial?.showInWidget ?: true) }
+    var type by rememberSaveable { mutableStateOf(initial?.type ?: CommitmentType.STANDARD) }
+    // Until it's touched, a new commitment's switch follows the type picked.
+    var widgetChoice by rememberSaveable { mutableStateOf(initial?.showInWidget) }
+    val showInWidget = widgetChoice ?: type.onWidgetByDefault
 
     CommitDialog(
         title = when (initial?.type ?: type) {
@@ -119,12 +121,16 @@ fun CommitmentDialog(
                 FieldLabel("Type")
                 SegmentedControl(CommitmentType.entries, type, { type = it }, label = { when (it) { CommitmentType.STANDARD -> "Todos"; CommitmentType.WORKOUT -> "Workout"; CommitmentType.COLLECTION -> "Collection"; CommitmentType.LIST -> "List" } })
             }
-        } else if (initial.type.onWidget) {
-            // Collections and lists never show on the widget.
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Show on widget", style = Commit.type.body, color = c.ink, modifier = Modifier.weight(1f))
-                CommitSwitch(showInWidget, { showInWidget = it })
-            }
+        }
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Show on widget", style = Commit.type.body, color = c.ink, modifier = Modifier.weight(1f))
+            CommitSwitch(showInWidget, { widgetChoice = it })
+        }
+        if (onAddRoutine != null) {
+            TextAction("Add routine", modifier = Modifier.offset(x = (-12).dp), enabled = name.isNotBlank(), onClick = {
+                onSave(name, type, color, showInWidget)
+                onAddRoutine()
+            })
         }
         Column {
             FieldLabel("Colour")

@@ -60,9 +60,9 @@ class SettingsViewModel(
     themeRepo: ThemeRepository,
     private val commitmentRepo: CommitmentRepository,
 ) : ViewModel() {
-    /** The commitments that can be widget tabs, in the app's order. */
+    /** Every commitment, in the app's order: any of them can be a widget tab. */
     val widgetChoices: StateFlow<List<CommitmentEntity>> =
-        commitmentRepo.observeActive().map { list -> list.filter { it.type.onWidget } }
+        commitmentRepo.observeActive()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun setShowInWidget(id: String, show: Boolean) {
@@ -145,7 +145,13 @@ fun SettingsScreen(
                 ) {
                     Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                         Text(item.name, style = Commit.type.body, color = c.ink)
-                        Text(if (item.type == CommitmentType.WORKOUT) "Workouts" else "Todos", style = Commit.type.meta, color = c.muted)
+                        val kind = when (item.type) {
+                            CommitmentType.STANDARD -> "Todos"
+                            CommitmentType.WORKOUT -> "Workouts"
+                            CommitmentType.LIST -> "List"
+                            CommitmentType.COLLECTION -> "Collection"
+                        }
+                        Text(kind, style = Commit.type.meta, color = c.muted)
                     }
                     // The row is the toggle; the circle only shows its state.
                     Box(Modifier.clearAndSetSemantics {}) {
@@ -153,7 +159,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            Text("Unticked ones also leave the widget's Agenda.", style = Commit.type.meta, color = c.muted)
+            Text("Unticked todos also leave the widget's Agenda.", style = Commit.type.meta, color = c.muted)
         }
 
         Spacer(Modifier.height(Space.section))

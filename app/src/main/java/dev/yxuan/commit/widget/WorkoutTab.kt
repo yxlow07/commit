@@ -102,6 +102,7 @@ private fun RoutineRow(r: RoutineSummary, planned: Boolean) {
                 "Start",
                 actionRunCallback<StartWorkoutAction>(actionParametersOf(RoutineIdParam to r.routine.id)),
                 primary = planned,
+                stretch = false,
                 height = 36.dp,
                 modifier = GlanceModifier.semantics { contentDescription = "Start ${r.routine.name}" },
             )
@@ -111,6 +112,9 @@ private fun RoutineRow(r: RoutineSummary, planned: Boolean) {
 
 /** From this height the full panel has room for the workout time as a centred headline between sets. */
 internal val HERO_TIMER_HEIGHT = 340.dp
+
+/** Button height in the compact form, where every dp of height counts. */
+private val COMPACT_BUTTON_HEIGHT = 40.dp
 
 /** Below this height (3x2 / 4x2) the workout panel uses its compact form. */
 internal val COMPACT_WORKOUT_HEIGHT = 270.dp
@@ -134,10 +138,10 @@ private fun Live(live: LiveWorkout) {
                 TextButton("See sets", actionStartActivity<MainActivity>(actionParametersOf(OpenSessionParam to s.sessionId)))
                 Spacer(GlanceModifier.defaultWeight())
                 if (live.canExtraSet) {
-                    WidgetButton("One more set", actionRunCallback<ExtraSetAction>(), primary = false)
+                    WidgetButton("One more set", actionRunCallback<ExtraSetAction>(), primary = false, stretch = false)
                     Spacer(GlanceModifier.width(8.dp))
                 }
-                WidgetButton("Done", actionRunCallback<EndWorkoutAction>(), primary = true)
+                WidgetButton("Done", actionRunCallback<EndWorkoutAction>(), primary = true, stretch = false)
             }
             return@Column
         }
@@ -194,17 +198,17 @@ private fun Live(live: LiveWorkout) {
                 Row(GlanceModifier.fillMaxWidth()) {
                     if (live.canExtraSet) {
                         // The exercise's planned sets are done: another one, or on to the next exercise.
-                        WidgetButton("One more set", actionRunCallback<ExtraSetAction>(), primary = false, modifier = GlanceModifier.defaultWeight())
+                        WidgetButton("One more set", actionRunCallback<ExtraSetAction>(), primary = false, stretch = true, modifier = GlanceModifier.defaultWeight())
                         Spacer(GlanceModifier.width(8.dp))
-                        WidgetButton(if (over) live.nextLabel else "Skip rest", actionRunCallback<SkipAction>(), primary = true, modifier = GlanceModifier.defaultWeight())
+                        WidgetButton(if (over) live.nextLabel else "Skip rest", actionRunCallback<SkipAction>(), primary = true, stretch = true, modifier = GlanceModifier.defaultWeight())
                     } else if (over) {
-                        WidgetButton(live.nextLabel, actionRunCallback<SkipAction>(), primary = true, modifier = GlanceModifier.defaultWeight())
+                        WidgetButton(live.nextLabel, actionRunCallback<SkipAction>(), primary = true, stretch = true, modifier = GlanceModifier.defaultWeight())
                     } else if (s.phase == WorkoutPhase.REST) {
-                        WidgetButton("Add 30 s", actionRunCallback<AddRestAction>(), primary = false, modifier = GlanceModifier.defaultWeight())
+                        WidgetButton("Add 30 s", actionRunCallback<AddRestAction>(), primary = false, stretch = true, modifier = GlanceModifier.defaultWeight())
                         Spacer(GlanceModifier.width(8.dp))
-                        WidgetButton("Skip rest", actionRunCallback<SkipAction>(), primary = true, modifier = GlanceModifier.defaultWeight())
+                        WidgetButton("Skip rest", actionRunCallback<SkipAction>(), primary = true, stretch = true, modifier = GlanceModifier.defaultWeight())
                     } else {
-                        WidgetButton("Done early", actionRunCallback<SkipAction>(), primary = true, modifier = GlanceModifier.defaultWeight())
+                        WidgetButton("Done early", actionRunCallback<SkipAction>(), primary = true, stretch = true, modifier = GlanceModifier.defaultWeight())
                     }
                 }
             }
@@ -215,7 +219,7 @@ private fun Live(live: LiveWorkout) {
 
 /**
  * Short widget: one header line (exercise or "Rest, then set 2", with "Set 1 of 2"), then the
- * steppers or a smaller countdown, then a 44 dp button row. Same actions as the full panel.
+ * steppers or a smaller countdown, then a 40 dp button row. Same actions as the full panel.
  */
 @Composable
 private fun CompactLive(live: LiveWorkout) {
@@ -233,7 +237,7 @@ private fun CompactLive(live: LiveWorkout) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Text(title, maxLines = 1, style = TextStyle(color = c.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.defaultWeight())
             if (canEndExercise(live)) {
-                SmallTextButton("End", actionRunCallback<EndExerciseAction>(), description = "End exercise")
+                SmallTextButton("End", actionRunCallback<EndExerciseAction>(), description = "End exercise", padding = 2.dp)
                 Text("  ", style = TextStyle(fontSize = 13.sp))
             }
             Text(dev.yxuan.commit.ui.format.WorkoutFormat.setOf(s.setNo, ex.sets), maxLines = 1, style = TextStyle(color = c.muted, fontSize = 13.sp))
@@ -242,7 +246,7 @@ private fun CompactLive(live: LiveWorkout) {
                 Elapsed(s.phaseStartedAt)
             }
         }
-        Spacer(GlanceModifier.height(6.dp))
+        Spacer(GlanceModifier.height(4.dp))
         when (s.phase) {
             WorkoutPhase.READY -> {
                 if (live.isTimed) {
@@ -255,7 +259,7 @@ private fun CompactLive(live: LiveWorkout) {
                     }
                 }
                 Spacer(GlanceModifier.defaultWeight())
-                SetButtons(if (live.isTimed) "Start set" else "Done set", 44.dp)
+                SetButtons(if (live.isTimed) "Start set" else "Done set", COMPACT_BUTTON_HEIGHT)
             }
             WorkoutPhase.REST, WorkoutPhase.WORK -> {
                 val over = live.restOver(System.currentTimeMillis())
@@ -263,17 +267,17 @@ private fun CompactLive(live: LiveWorkout) {
                 Spacer(GlanceModifier.defaultWeight())
                 Row(GlanceModifier.fillMaxWidth()) {
                     if (live.canExtraSet) {
-                        WidgetButton("One more set", actionRunCallback<ExtraSetAction>(), primary = false, modifier = GlanceModifier.defaultWeight(), height = 44.dp)
+                        WidgetButton("One more set", actionRunCallback<ExtraSetAction>(), primary = false, stretch = true, modifier = GlanceModifier.defaultWeight(), height = COMPACT_BUTTON_HEIGHT)
                         Spacer(GlanceModifier.width(8.dp))
-                        WidgetButton(if (over) live.nextLabel else "Skip rest", actionRunCallback<SkipAction>(), primary = true, modifier = GlanceModifier.defaultWeight(), height = 44.dp)
+                        WidgetButton(if (over) live.nextLabel else "Skip rest", actionRunCallback<SkipAction>(), primary = true, stretch = true, modifier = GlanceModifier.defaultWeight(), height = COMPACT_BUTTON_HEIGHT)
                     } else if (over) {
-                        WidgetButton(live.nextLabel, actionRunCallback<SkipAction>(), primary = true, modifier = GlanceModifier.defaultWeight(), height = 44.dp)
+                        WidgetButton(live.nextLabel, actionRunCallback<SkipAction>(), primary = true, stretch = true, modifier = GlanceModifier.defaultWeight(), height = COMPACT_BUTTON_HEIGHT)
                     } else if (resting) {
-                        WidgetButton("Add 30 s", actionRunCallback<AddRestAction>(), primary = false, modifier = GlanceModifier.defaultWeight(), height = 44.dp)
+                        WidgetButton("Add 30 s", actionRunCallback<AddRestAction>(), primary = false, stretch = true, modifier = GlanceModifier.defaultWeight(), height = COMPACT_BUTTON_HEIGHT)
                         Spacer(GlanceModifier.width(8.dp))
-                        WidgetButton("Skip rest", actionRunCallback<SkipAction>(), primary = true, modifier = GlanceModifier.defaultWeight(), height = 44.dp)
+                        WidgetButton("Skip rest", actionRunCallback<SkipAction>(), primary = true, stretch = true, modifier = GlanceModifier.defaultWeight(), height = COMPACT_BUTTON_HEIGHT)
                     } else {
-                        WidgetButton("Done early", actionRunCallback<SkipAction>(), primary = true, modifier = GlanceModifier.defaultWeight(), height = 44.dp)
+                        WidgetButton("Done early", actionRunCallback<SkipAction>(), primary = true, stretch = true, modifier = GlanceModifier.defaultWeight(), height = COMPACT_BUTTON_HEIGHT)
                     }
                 }
             }
@@ -372,16 +376,19 @@ private fun StepButton(icon: Int, label: String, action: Action) {
     }
 }
 
-/** Primary (`ink`) or secondary (`fill`) button, 48 dp tall, squircle corners concentric with the panel. */
+/**
+ * Primary (`ink`) or secondary (`fill`) button, 48 dp tall, squircle corners concentric with the
+ * panel. [stretch] when [modifier] gives it a width to fill; otherwise it fits its label.
+ */
 @Composable
-internal fun WidgetButton(text: String, action: Action, primary: Boolean, modifier: GlanceModifier = GlanceModifier, height: androidx.compose.ui.unit.Dp = 48.dp) {
+internal fun WidgetButton(text: String, action: Action, primary: Boolean, stretch: Boolean, modifier: GlanceModifier = GlanceModifier, height: androidx.compose.ui.unit.Dp = 48.dp) {
     val c = LocalWidgetColors.current
-    Box(modifier.height(height).clickable(action), contentAlignment = Alignment.Center) {
-        SquircleFill(height, LocalWidgetButtonRadius.current, if (primary) c.ink else c.fill)
+    SquircleBar(height, LocalWidgetButtonRadius.current, if (primary) c.ink else c.fill, stretch, modifier.clickable(action)) {
         Text(
             text, maxLines = 1,
             style = TextStyle(color = if (primary) c.onInk else c.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium),
-            modifier = GlanceModifier.padding(horizontal = 18.dp),
+            // The caps already give most of the side padding.
+            modifier = GlanceModifier.padding(horizontal = (18.dp - height / 2).coerceAtLeast(0.dp)),
         )
     }
 }
@@ -394,21 +401,21 @@ private fun canEndExercise(live: LiveWorkout): Boolean =
 @Composable
 private fun SetButtons(primaryText: String, height: androidx.compose.ui.unit.Dp) {
     Row(GlanceModifier.fillMaxWidth()) {
-        WidgetButton("Skip set", actionRunCallback<SkipSetAction>(), primary = false, height = height)
+        WidgetButton("Skip set", actionRunCallback<SkipSetAction>(), primary = false, stretch = false, height = height)
         Spacer(GlanceModifier.width(8.dp))
-        WidgetButton(primaryText, actionRunCallback<DoneSetAction>(), primary = true, modifier = GlanceModifier.defaultWeight(), height = height)
+        WidgetButton(primaryText, actionRunCallback<DoneSetAction>(), primary = true, stretch = true, modifier = GlanceModifier.defaultWeight(), height = height)
     }
 }
 
-/** Small `muted` Bold text action with a 44 dp tall hit area, for header rows. */
+/** Small `muted` Bold text action for header rows; [padding] above and below makes the hit area about 44 dp tall. */
 @Composable
-private fun SmallTextButton(text: String, action: Action, description: String = text) {
+private fun SmallTextButton(text: String, action: Action, description: String = text, padding: androidx.compose.ui.unit.Dp = 12.dp) {
     val c = LocalWidgetColors.current
     Text(
         text,
         maxLines = 1,
         style = TextStyle(color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold),
-        modifier = GlanceModifier.padding(vertical = 12.dp).clickable(action).semantics { contentDescription = description },
+        modifier = GlanceModifier.padding(vertical = padding).clickable(action).semantics { contentDescription = description },
     )
 }
 

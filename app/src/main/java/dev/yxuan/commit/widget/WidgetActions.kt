@@ -35,13 +35,38 @@ class ToggleTodoAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val todoId = parameters[TodoIdParam] ?: return
         val done = parameters[DoneParam] ?: true
-        val row = parameters[RowParam] ?: 0
-        updateAppWidgetState(context, glanceId) { prefs ->
-            // Entries are "id|row", so the checked row is drawn where it was.
-            val others = prefs[RecentlyDoneKey].orEmpty().filterNot { it.substringBefore('|') == todoId }.toSet()
-            prefs[RecentlyDoneKey] = if (done) others + "$todoId|$row" else others
-        }
+        keepTicked(context, glanceId, todoId, done, parameters[RowParam] ?: 0)
         context.appContainer.todoRepository.setDone(todoId, done = done)
+        CommitWidget().update(context, glanceId)
+    }
+}
+
+/** Remembers a row ticked on this tab (as "id|row"), so it is drawn checked where it was. */
+private suspend fun keepTicked(context: Context, glanceId: GlanceId, id: String, done: Boolean, row: Int) {
+    updateAppWidgetState(context, glanceId) { prefs ->
+        val others = prefs[RecentlyDoneKey].orEmpty().filterNot { it.substringBefore('|') == id }.toSet()
+        prefs[RecentlyDoneKey] = if (done) others + "$id|$row" else others
+    }
+}
+
+/** A list entry's checkbox: ticks it off, or back on. */
+class ToggleListItemAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val id = parameters[EntryIdParam] ?: return
+        val done = parameters[DoneParam] ?: true
+        keepTicked(context, glanceId, id, done, parameters[RowParam] ?: 0)
+        context.appContainer.listRepository.setDone(id, done)
+        CommitWidget().update(context, glanceId)
+    }
+}
+
+/** A collection item's checkbox: marks it collected, or not. */
+class ToggleCollectionItemAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val id = parameters[EntryIdParam] ?: return
+        val done = parameters[DoneParam] ?: true
+        keepTicked(context, glanceId, id, done, parameters[RowParam] ?: 0)
+        context.appContainer.collectionRepository.setCollected(id, done)
         CommitWidget().update(context, glanceId)
     }
 }

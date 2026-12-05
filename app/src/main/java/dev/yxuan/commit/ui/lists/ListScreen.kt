@@ -102,7 +102,7 @@ class ListViewModel(
     fun setDone(itemId: String, done: Boolean) = launch { repo.setDone(itemId, done) }
     fun delete(itemId: String) = launch { repo.delete(itemId) }
     fun reorder(ids: List<String>) = launch { repo.reorder(id, ids) }
-    fun update(name: String, color: Int) = launch { commitments.update(id, name, color, showInWidget = false) }
+    fun update(name: String, color: Int, showInWidget: Boolean) = launch { commitments.update(id, name, color, showInWidget) }
     fun archive() = launch { commitments.archive(id) }
 
     private fun launch(block: suspend () -> Unit) {
@@ -231,7 +231,7 @@ fun ListScreen(onBack: () -> Unit, viewModel: ListViewModel = viewModel(factory 
         CommitmentDialog(
             initial = commitment,
             onDismiss = { editingList = false },
-            onSave = { n, _, color, _ -> viewModel.update(n, color); editingList = false },
+            onSave = { n, _, color, show -> viewModel.update(n, color, show); editingList = false },
             onArchive = { viewModel.archive(); editingList = false },
         )
     }

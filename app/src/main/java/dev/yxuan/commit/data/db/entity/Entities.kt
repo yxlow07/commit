@@ -17,10 +17,11 @@ import androidx.room3.PrimaryKey
 
 /**
  * STANDARD holds todos, WORKOUT routines, COLLECTION a standalone collection tracker (groups of items),
- * LIST an undated list (shopping, places to go, bucket list). Only STANDARD and WORKOUT reach the widget.
+ * LIST an undated list (shopping, places to go, bucket list). Any of them can be a widget tab.
  */
 enum class CommitmentType { STANDARD, WORKOUT, COLLECTION, LIST;
-    val onWidget: Boolean get() = this == STANDARD || this == WORKOUT
+    /** Whether a new one starts as a widget tab. Lists and collections start off, to keep the tabs few. */
+    val onWidgetByDefault: Boolean get() = this == STANDARD || this == WORKOUT
 }
 
 @Entity(

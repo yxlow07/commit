@@ -153,7 +153,7 @@ class CollectionViewModel(
     fun setSort(groupId: String, sort: CollectionSort) = launch { repo.setSort(groupId, sort) }
     fun deleteGroup(groupId: String) = launch { repo.deleteGroup(groupId) }
     fun archive() = launch { commitments.archive(id) }
-    fun updateCommitment(name: String, color: Int) = launch { commitments.update(id, name, color, showInWidget = false) }
+    fun updateCommitment(name: String, color: Int, showInWidget: Boolean) = launch { commitments.update(id, name, color, showInWidget) }
 
     /** Moves a group one place up (-1) or down (+1). */
     fun moveGroup(groupId: String, delta: Int) {
@@ -351,7 +351,7 @@ fun CollectionScreen(onBack: () -> Unit, viewModel: CollectionViewModel = viewMo
         CommitmentDialog(
             initial = cm,
             onDismiss = { editingCommitment = false },
-            onSave = { name, _, color, _ -> viewModel.updateCommitment(name, color); editingCommitment = false },
+            onSave = { name, _, color, show -> viewModel.updateCommitment(name, color, show); editingCommitment = false },
             onArchive = { viewModel.archive(); editingCommitment = false; onBack() },
         )
     }

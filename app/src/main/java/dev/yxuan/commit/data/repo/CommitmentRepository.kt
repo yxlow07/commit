@@ -20,7 +20,7 @@ class CommitmentRepository(
 
     suspend fun getActive(): List<CommitmentEntity> = dao.getActive()
 
-    suspend fun create(name: String, type: CommitmentType, color: Int): String {
+    suspend fun create(name: String, type: CommitmentType, color: Int, showInWidget: Boolean = type.onWidgetByDefault): String {
         val id = UUID.randomUUID().toString()
         dao.upsert(
             CommitmentEntity(
@@ -30,8 +30,7 @@ class CommitmentRepository(
                 type = type,
                 color = color,
                 sortOrder = dao.maxSortOrder() + 1,
-                // Collections and lists live in the app only: never a widget tab.
-                showInWidget = type.onWidget,
+                showInWidget = showInWidget,
             )
         )
         listener.onDataChanged()

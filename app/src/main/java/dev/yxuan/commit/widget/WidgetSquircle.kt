@@ -16,6 +16,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.background
+import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
@@ -119,17 +120,20 @@ internal fun SquirclePanel(radius: Dp, color: ColorProvider, solid: ColorProvide
 }
 
 /**
- * A button's [color] squircle, [height] tall and as wide as its parent: rounded half-caps at each
- * end, a plain box between. Put it first in the button's Box, under the label.
+ * A button's [color] squircle, [height] tall: a rounded half-cap, [content] on a plain middle, the
+ * other cap. It is as wide as [content] needs, or, with [stretch], fills the width [modifier] gives
+ * it. The caps are siblings of the content, not a layer behind it: a fill-the-parent layer makes a
+ * button with no width of its own take the whole row.
  */
 @Composable
-internal fun SquircleFill(height: Dp, radius: Dp, color: ColorProvider) {
+internal fun SquircleBar(height: Dp, radius: Dp, color: ColorProvider, stretch: Boolean, modifier: GlanceModifier, content: @Composable () -> Unit) {
     val side = px(height)
     val r = side * (radius.coerceAtMost(height / 2) / height)
     val cap = height / 2
-    Row(GlanceModifier.fillMaxSize()) {
+    Row(modifier.height(height)) {
         Corner(side, r, SquircleBitmaps.Part.LEFT, color, GlanceModifier.width(cap).fillMaxHeight())
-        Box(GlanceModifier.defaultWeight().fillMaxHeight().background(color)) {}
+        val middle = if (stretch) GlanceModifier.defaultWeight() else GlanceModifier
+        Box(middle.fillMaxHeight().background(color), contentAlignment = Alignment.Center) { content() }
         Corner(side, r, SquircleBitmaps.Part.RIGHT, color, GlanceModifier.width(cap).fillMaxHeight())
     }
 }

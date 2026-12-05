@@ -112,6 +112,8 @@ class MainActivity : ComponentActivity() {
         if (getBooleanExtra(EXTRA_NEW_COMMITMENT, false)) return TodayRoute(newCommitment = true)
         if (getBooleanExtra(EXTRA_OPEN_WORKOUT, false)) return LiveWorkoutRoute
         getStringExtra(EXTRA_OPEN_SESSION)?.let { return SessionDetailRoute(it) }
+        getStringExtra(EXTRA_OPEN_LIST)?.let { return dev.yxuan.commit.ui.ListRoute(it) }
+        getStringExtra(EXTRA_OPEN_COLLECTION)?.let { return dev.yxuan.commit.ui.CollectionRoute(it) }
         // Workouts live on Today now.
         if (getBooleanExtra(EXTRA_OPEN_WORKOUTS, false)) return TodayRoute()
         getStringExtra(EXTRA_OPEN_RECAP)?.let { kind ->
@@ -143,6 +145,8 @@ class MainActivity : ComponentActivity() {
         /** A workout session's sets (History), e.g. from the widget's finished-workout panel. */
         const val EXTRA_OPEN_SESSION = "open_session"
         const val EXTRA_OPEN_WORKOUTS = "open_workouts"
+        const val EXTRA_OPEN_LIST = "open_list"
+        const val EXTRA_OPEN_COLLECTION = "open_collection"
         const val EXTRA_OPEN_RECAP = "open_recap"
         /** Epoch millis the recap notification was posted. */
         const val EXTRA_RECAP_AT = "recap_at"

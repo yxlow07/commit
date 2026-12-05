@@ -43,6 +43,17 @@ class TabWindowTest {
     }
 
     @Test
+    fun aLongSelectedNameStillLeavesAWayForward() {
+        // 100 + 14 + 150 + 14 = 278 of 300: the tab before shrinks by 14 so the next one gets 36.
+        assertEquals(listOf("0~", "1", "2~"), shown(tabWindow(listOf(100f, 150f, 60f), 1, available = 300f, gap = 14f)))
+    }
+
+    @Test
+    fun aTabBeforeTooSmallToShrinkIsDropped() {
+        assertEquals(listOf("1", "2~"), shown(tabWindow(listOf(60f, 150f, 60f), 1, available = 240f, gap = 14f)))
+    }
+
+    @Test
     fun theSelectedTabIsNeverTheCutOne() {
         // Only the selected tab fits: nothing is cut.
         assertEquals(listOf("0"), shown(tabWindow(List(3) { 100f }, 0, available = 120f, gap = 14f)))

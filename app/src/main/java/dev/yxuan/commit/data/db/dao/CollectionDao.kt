@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.Flow
 /** "34 of 50" for a collection commitment, for the Groups tab. */
 data class CollectionProgress(val commitmentId: String, val collected: Int, val total: Int)
 
+/** A collection item as the widget lists it: no photo, just what it's called and where it sits. */
+data class CollectionWidgetItem(val id: String, val commitmentId: String, val groupName: String, val name: String?, val collected: Boolean)
+
 @Dao
 interface CollectionDao {
     @Query("SELECT * FROM collection_groups WHERE commitment_id = :commitmentId AND deleted = 0 ORDER BY sort_order, name")
@@ -32,6 +35,15 @@ interface CollectionDao {
             "WHERE g.commitment_id = :commitmentId AND i.deleted = 0 AND g.deleted = 0"
     )
     suspend fun getItems(commitmentId: String): List<CollectionItemEntity>
+
+    /** Every item of the collections that are widget tabs, in group then item order. */
+    @Query(
+        "SELECT i.id AS id, g.commitment_id AS commitmentId, g.name AS groupName, i.name AS name, i.collected AS collected " +
+            "FROM collection_items i JOIN collection_groups g ON g.id = i.group_id JOIN commitments c ON c.id = g.commitment_id " +
+            "WHERE i.deleted = 0 AND g.deleted = 0 AND c.deleted = 0 AND c.archived = 0 AND c.show_in_widget = 1 " +
+            "ORDER BY g.sort_order, g.name, i.sort_order, i.created_at"
+    )
+    fun observeForWidget(): Flow<List<CollectionWidgetItem>>
 
     @Query("SELECT * FROM collection_items WHERE id = :id")
     suspend fun getItem(id: String): CollectionItemEntity?

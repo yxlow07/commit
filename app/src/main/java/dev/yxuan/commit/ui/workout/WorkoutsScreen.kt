@@ -96,6 +96,7 @@ fun rememberWorkoutSections(
             onDismiss = { editingId = null },
             onSave = { name, _, color, show -> viewModel.updateCommitment(owner.id, name, color, show); editingId = null },
             onArchive = { viewModel.archiveCommitment(owner.id); editingId = null },
+            onAddRoutine = { namingFor = owner.id },
         )
     }
     namingFor?.let { ownerId ->
@@ -138,8 +139,8 @@ fun LazyListScope.workoutInProgress(w: WorkoutSections, onOpenLive: () -> Unit) 
 }
 
 /**
- * One section per workout commitment: its name as the heading with a pencil (edit the commitment)
- * and + (new routine), then its routines in Today's row style, Start in the commitment's colour.
+ * One section per workout commitment: its name as the heading with a pencil (edit the commitment
+ * or add a routine), then its routines in Today's row style, Start in the commitment's colour.
  */
 fun LazyListScope.workoutSections(w: WorkoutSections, onOpenRoutine: (String) -> Unit, onOpenLive: () -> Unit, topGap: Boolean) {
     val today = LocalDate.now()
@@ -148,13 +149,15 @@ fun LazyListScope.workoutSections(w: WorkoutSections, onOpenRoutine: (String) ->
         val own = w.routines.filter { it.routine.commitmentId == owner.id }
         item(key = "wh-${owner.id}") {
             SectionHeader(owner.name, modifier = Modifier.padding(top = if (i == 0 && !topGap) 0.dp else Space.xxl)) {
-                IconAction(Glyph.Pencil, "Edit ${owner.name}", { w.onEdit(owner.id) }, tint = Commit.colors.muted, glyphSize = 18.dp)
-                IconAction(Glyph.Plus, "New routine in ${owner.name}", { w.onNewRoutine(owner.id) }, tint = Commit.colors.muted, glyphSize = 18.dp, modifier = Modifier.offset(x = 13.dp))
+                IconAction(Glyph.Pencil, "Edit ${owner.name}", { w.onEdit(owner.id) }, tint = Commit.colors.muted, glyphSize = 18.dp, modifier = Modifier.offset(x = 13.dp))
             }
         }
         if (own.isEmpty()) {
             item(key = "we-${owner.id}") {
-                Text("No routines yet. Add each workout day with +, like Push, Pull and Legs.", style = Commit.type.body, color = Commit.colors.textStrong, modifier = Modifier.padding(vertical = Space.s))
+                Column(Modifier.padding(vertical = Space.s)) {
+                    Text("No routines yet. Add each workout day, like Push, Pull and Legs.", style = Commit.type.body, color = Commit.colors.textStrong)
+                    TextAction("Add routine", onClick = { w.onNewRoutine(owner.id) }, modifier = Modifier.offset(x = (-12).dp))
+                }
             }
         }
         val groupIds = own.map { it.routine.id }

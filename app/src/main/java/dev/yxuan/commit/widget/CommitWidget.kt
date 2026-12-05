@@ -1,5 +1,10 @@
 package dev.yxuan.commit.widget
 
+import androidx.glance.LocalContext
+import androidx.compose.ui.unit.Dp
+import android.util.TypedValue
+import android.graphics.Typeface
+import android.graphics.Paint
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -80,9 +85,12 @@ val DoneParam = ActionParameters.Key<Boolean>("done")
 val RowParam = ActionParameters.Key<Int>("row")
 val NewCommitmentParam = ActionParameters.Key<Boolean>(MainActivity.EXTRA_NEW_COMMITMENT)
 val OpenWorkoutsParam = ActionParameters.Key<Boolean>(MainActivity.EXTRA_OPEN_WORKOUTS)
+val OpenListParam = ActionParameters.Key<String>(MainActivity.EXTRA_OPEN_LIST)
+val OpenCollectionParam = ActionParameters.Key<String>(MainActivity.EXTRA_OPEN_COLLECTION)
+val EntryIdParam = ActionParameters.Key<String>("entry_id")
 
-private val MEDIUM = DpSize(250.dp, 180.dp)
-private val LARGE = DpSize(250.dp, 250.dp)
+internal val MEDIUM = DpSize(250.dp, 180.dp)
+internal val LARGE = DpSize(250.dp, 250.dp)
 
 /**
  * Home-screen widget (F3, design spec "Widget"): commitment tabs, the selected commitment's todos
@@ -102,11 +110,13 @@ class CommitWidget : GlanceAppWidget() {
         val clock = container.clock
         val tabsFlow = container.commitmentRepository.observeWidgetTabs()
         // Commitments that could be tabs, ticked or not: tells "none yet" from "all unticked".
-        val choicesFlow = container.commitmentRepository.observeActive().map { list -> list.count { it.type.onWidget } }
+        val choicesFlow = container.commitmentRepository.observeActive().map { list -> list.size }
         // One-off todos finished in the last day are included so a just-ticked row can stay visible.
         val todosFlow = container.todoRepository.observeForWidget(clock.millis() - 24 * 60 * 60 * 1000L)
         val routinesFlow = container.routineRepository.observeSummaries()
         val liveFlow = container.workoutRepository.observeLive()
+        val listsFlow = container.listRepository.observeForWidget(clock.millis() - 24 * 60 * 60 * 1000L)
+        val collectionsFlow = container.collectionRepository.observeForWidget()
         val themeFlow = container.themeRepository.observeActive()
         // Load once up front so the first frame already has data (no empty flash).
         val initialTabs = tabsFlow.first()
@@ -114,6 +124,8 @@ class CommitWidget : GlanceAppWidget() {
         val initialTodos = todosFlow.first()
         val initialRoutines = routinesFlow.first()
         val initialLive = liveFlow.first()
+        val initialLists = listsFlow.first()
+        val initialCollections = collectionsFlow.first()
         val initialTheme = themeFlow.first()
 
         provideContent {
@@ -122,6 +134,8 @@ class CommitWidget : GlanceAppWidget() {
             val todos by todosFlow.collectAsState(initialTodos)
             val routines by routinesFlow.collectAsState(initialRoutines)
             val live by liveFlow.collectAsState(initialLive)
+            val listItems by listsFlow.collectAsState(initialLists)
+            val collectionItems by collectionsFlow.collectAsState(initialCollections)
             val theme by themeFlow.collectAsState(initialTheme)
             val prefs = currentState<Preferences>()
             val selectedId = prefs[SelectedCommitmentKey]
@@ -151,6 +165,10 @@ class CommitWidget : GlanceAppWidget() {
                     } else if (selected.type == CommitmentType.WORKOUT) {
                         Spacer(GlanceModifier.height(10.dp))
                         WorkoutPanel(routines.filter { it.routine.commitmentId == selected.id }, live)
+                    } else if (selected.type == CommitmentType.LIST) {
+                        ListArea(selected, listItems.filter { it.commitmentId == selected.id }, recentlyDone)
+                    } else if (selected.type == CommitmentType.COLLECTION) {
+                        CollectionArea(selected, collectionItems.filter { it.commitmentId == selected.id }, recentlyDone)
                     } else {
                         // Recalculated on every redraw, so chores reappear after the midnight alarm (F4.4).
                         val mine = todos.filter { it.commitmentId == selected.id }.map { TodoItem.of(it, clock) }
@@ -182,10 +200,20 @@ internal fun withTickedRows(items: List<TodoItem>, ticked: Map<String, Int>): Li
 internal const val MAX_ROW_CHILDREN = 10
 
 /**
- * Rough text width for fitting tabs (Glance can't measure). Measured on the emulator: about 0.5 em
- * per character for the large light tab, 0.47 em for the 15 sp medium ones.
+ * How wide a tab name will be drawn, in dp. Glance can't measure, but the app can: its fonts and
+ * font size setting are the ones the launcher draws with. Guessing from the number of letters fell
+ * short on wider fonts and letters, and the last tab was squeezed to "Gy...".
  */
-private fun textWidth(text: String, size: TextUnit) = (text.length * size.value * if (size.value >= 20f) 0.5f else 0.47f).dp
+private fun textWidth(context: Context, text: String, size: TextUnit): Dp {
+    val metrics = context.resources.displayMetrics
+    val paint = Paint().apply {
+        // The same two faces the tabs use: large and light when selected, regular otherwise.
+        typeface = if (size.value >= 20f) Typeface.create("sans-serif-light", Typeface.NORMAL) else Typeface.DEFAULT
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size.value, metrics)
+    }
+    // A little slack: a row even a hair too full squeezes its last tab.
+    return (paint.measureText(text) / metrics.density * 1.04f + 1f).dp
+}
 
 /** A tab in the visible window; [partial] tabs are cut off at the right edge to show there's more. */
 internal data class TabSlot(val index: Int, val partial: Boolean = false, val width: Float = 0f)
@@ -194,7 +222,7 @@ internal data class TabSlot(val index: Int, val partial: Boolean = false, val wi
  * Which tabs the row shows, as if it were a scrolled strip (widgets can't scroll sideways). The
  * window starts one tab before the selected one, so you can always step back; near the end it slides
  * left to stay full. After the tabs that fit, the next one is shown cut off when at least
- * [minPartial] is left. [widths] are each tab's full width at its style, in dp.
+ * [minPartial] is left; after a long selected name, room is made for it. [widths] are each tab's full width at its style, in dp.
  */
 internal fun tabWindow(widths: List<Float>, selected: Int, available: Float, gap: Float, minPartial: Float = 36f): List<TabSlot> {
     if (widths.isEmpty()) return emptyList()
@@ -229,6 +257,19 @@ internal fun tabWindow(widths: List<Float>, selected: Int, available: Float, gap
                 val last = slots.removeAt(slots.lastIndex)
                 slots += TabSlot(last.index, partial = true, width = widths[last.index] + left - 1f)
             }
+            // The selected tab comes last and fills the row. Without a piece of the next one there
+            // would be nothing to tap to move on, so the tab before gives up the room.
+            else -> {
+                val before = if (slots.size > 1) widths[start] - (minPartial - left) else 0f
+                val alone = available - widths[selected] - gap
+                if (before >= minPartial) {
+                    slots[0] = TabSlot(start, partial = true, width = before)
+                    slots += TabSlot(end, partial = true, width = minPartial)
+                } else if (slots.size > 1 && alone >= minPartial) {
+                    slots.removeAt(0)
+                    slots += TabSlot(end, partial = true, width = alone)
+                }
+            }
         }
     }
     return slots
@@ -243,15 +284,16 @@ internal fun tabWindow(widths: List<Float>, selected: Int, available: Float, gap
 @Composable
 private fun TabRow(commitments: List<CommitmentEntity>, selected: CommitmentEntity?) {
     val c = LocalWidgetColors.current
+    val context = LocalContext.current
     val available = (LocalSize.current.width - 36.dp).value
     // Agenda is pinned first and never scrolls away; only the commitments after it scroll (a null
     // [selected] means Agenda). Index 0 of [tabs] is Agenda, commitment i is index i + 1.
     val tabs = listOf(AGENDA_TAB_ID to "Agenda") + commitments.map { it.id to it.name }
     val agendaOn = selected == null
     val selectedIndex = if (agendaOn) 0 else commitments.indexOf(selected).coerceAtLeast(0) + 1
-    val bigSize = if (textWidth(tabs[selectedIndex].second, 30.sp).value > available * 0.6f) 24.sp else 30.sp
-    val agendaWidth = textWidth("Agenda", if (agendaOn) bigSize else 15.sp).value
-    val widths = commitments.mapIndexed { i, t -> textWidth(t.name, if (i + 1 == selectedIndex) bigSize else 15.sp).value }
+    val bigSize = if (textWidth(context, tabs[selectedIndex].second, 30.sp).value > available * 0.6f) 24.sp else 30.sp
+    val agendaWidth = textWidth(context, "Agenda", if (agendaOn) bigSize else 15.sp).value
+    val widths = commitments.mapIndexed { i, t -> textWidth(context, t.name, if (i + 1 == selectedIndex) bigSize else 15.sp).value }
     // With Agenda selected the commitments sit scrolled to the start.
     val window = tabWindow(widths, if (agendaOn) 0 else selectedIndex - 1, available - agendaWidth - 14f, gap = 14f)
     val slots = listOf(TabSlot(0)) + window.take(MAX_ROW_CHILDREN - 1).map { it.copy(index = it.index + 1) }
@@ -437,7 +479,7 @@ private fun NothingTicked() {
         Spacer(GlanceModifier.height(4.dp))
         Text("Choose in Settings, under Show on widget.", style = TextStyle(color = c.muted, fontSize = 13.sp))
         Spacer(GlanceModifier.height(12.dp))
-        WidgetButton("Open Commit", actionStartActivity<MainActivity>(), primary = true)
+        WidgetButton("Open Commit", actionStartActivity<MainActivity>(), primary = true, stretch = false)
     }
 }
 
@@ -447,6 +489,6 @@ private fun NoCommitments() {
     Column(GlanceModifier.fillMaxSize().padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Add your first commitment", style = TextStyle(color = c.textStrong, fontSize = 15.sp))
         Spacer(GlanceModifier.height(12.dp))
-        WidgetButton("New commitment", actionStartActivity<MainActivity>(actionParametersOf(NewCommitmentParam to true)), primary = true)
+        WidgetButton("New commitment", actionStartActivity<MainActivity>(actionParametersOf(NewCommitmentParam to true)), primary = true, stretch = false)
     }
 }

@@ -1,5 +1,6 @@
 package dev.yxuan.commit.ui.today
 
+import androidx.compose.foundation.layout.heightIn
 import dev.yxuan.commit.ui.components.reorderActions
 import dev.yxuan.commit.ui.components.reorderDrag
 import dev.yxuan.commit.ui.components.reorderLift
@@ -28,7 +29,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.lazy.rememberLazyListState
-import dev.yxuan.commit.ui.components.Glyph
 import dev.yxuan.commit.ui.components.SectionHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -75,7 +75,6 @@ import dev.yxuan.commit.domain.Weekdays
 import dev.yxuan.commit.ui.AppViewModelFactory
 import dev.yxuan.commit.ui.commitments.CommitmentDialog
 import dev.yxuan.commit.ui.common.NotificationsOffNotice
-import dev.yxuan.commit.ui.common.openQuickAdd
 import dev.yxuan.commit.ui.components.NavRow
 import dev.yxuan.commit.ui.components.PrimaryButton
 import dev.yxuan.commit.ui.components.PrimaryRoundButton
@@ -131,8 +130,8 @@ class TodayViewModel(
         viewModelScope.launch { todoRepository.setDone(todoId, done) }
     }
 
-    fun create(name: String, type: CommitmentType, color: Int) {
-        viewModelScope.launch { commitments.create(name, type, color) }
+    fun create(name: String, type: CommitmentType, color: Int, showInWidget: Boolean) {
+        viewModelScope.launch { commitments.create(name, type, color, showInWidget) }
     }
 
     private fun build(
@@ -251,7 +250,6 @@ fun TodayScreen(
     val c = Commit.colors
     val t = Commit.type
     var creating by remember { mutableStateOf(startCreating) }
-    var creatingType by remember { mutableStateOf(CommitmentType.STANDARD) }
     val today = LocalDate.now()
 
     // Commitments and routines reorder by dragging their grip, or holding the row.
@@ -278,7 +276,7 @@ fun TodayScreen(
                             Text(today.format(DateTimeFormatter.ofPattern("MMMM", Locale.getDefault())), style = t.bodyL.copy(lineHeight = 21.sp), color = c.muted)
                         }
                     }
-                    PrimaryRoundButton(onClick = { openQuickAdd(context, null) }, contentDescription = "Add todo")
+                    PrimaryRoundButton(onClick = { creating = true }, contentDescription = "New commitment")
                 }
                 if (state.loaded && state.rows.isNotEmpty()) {
                     Text(state.summary, style = t.bodyL, color = c.textStrong, modifier = Modifier.widthIn(max = 300.dp))
@@ -292,7 +290,7 @@ fun TodayScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.l)) {
                     Text("Add your first commitment", style = t.bodyL, color = c.textStrong)
-                    PrimaryButton("New commitment", onClick = { creatingType = CommitmentType.STANDARD; creating = true })
+                    PrimaryButton("New commitment", onClick = { creating = true })
                 }
             }
         }
@@ -337,7 +335,7 @@ fun TodayScreen(
 
         if (state.rows.isNotEmpty()) {
             item(key = "commitments-header") {
-                SectionHeader("Commitments", Glyph.Plus, "New commitment", onAction = { creatingType = CommitmentType.STANDARD; creating = true })
+                GroupHeader("Commitments")
             }
             group(todoRows)
         }
@@ -345,14 +343,14 @@ fun TodayScreen(
         // Lists: undated, app-only; each with how many entries are still open.
         if (listRows.isNotEmpty()) {
             item(key = "lists-header") {
-                SectionHeader("Lists", Glyph.Plus, "New list", onAction = { creatingType = CommitmentType.LIST; creating = true }, modifier = Modifier.padding(top = Space.xxl))
+                GroupHeader("Lists", Modifier.padding(top = Space.xxl))
             }
             group(listRows)
         }
         // Collections: standalone trackers, each with how much of it is collected.
         if (collectionRows.isNotEmpty()) {
             item(key = "collections-header") {
-                SectionHeader("Collections", Glyph.Plus, "New collection", onAction = { creatingType = CommitmentType.COLLECTION; creating = true }, modifier = Modifier.padding(top = Space.xxl))
+                GroupHeader("Collections", Modifier.padding(top = Space.xxl))
             }
             group(collectionRows)
         }
@@ -361,12 +359,16 @@ fun TodayScreen(
     if (creating) {
         CommitmentDialog(
             initial = null,
-            initialType = creatingType,
             onDismiss = { creating = false },
-            onSave = { name, type, color, _ -> viewModel.create(name, type, color); creating = false },
+            onSave = { name, type, color, show -> viewModel.create(name, type, color, show); creating = false },
         )
     }
 }
+
+/** A section's name, as tall as the workout headings that carry a pencil, so the spacing matches. */
+@Composable
+private fun GroupHeader(text: String, modifier: Modifier = Modifier) =
+    SectionHeader(text, modifier.heightIn(min = 44.dp)) {}
 
 /**
  * The Agenda: every open todo across commitments in due order, under Overdue, Today, Tomorrow,

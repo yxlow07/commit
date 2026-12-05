@@ -17,6 +17,14 @@ interface ListDao {
     @Query("SELECT * FROM list_items WHERE commitment_id = :commitmentId AND deleted = 0 ORDER BY sort_order, id")
     suspend fun getItems(commitmentId: String): List<ListItemEntity>
 
+    /** Entries of every list that is a widget tab: the open ones, and those ticked after [since]. */
+    @Query(
+        "SELECT i.* FROM list_items i JOIN commitments c ON c.id = i.commitment_id " +
+            "WHERE i.deleted = 0 AND c.deleted = 0 AND c.archived = 0 AND c.show_in_widget = 1 " +
+            "AND (i.done_at IS NULL OR i.done_at > :since) ORDER BY i.sort_order, i.id"
+    )
+    fun observeForWidget(since: Long): Flow<List<ListItemEntity>>
+
     @Query("SELECT * FROM list_items WHERE id = :id")
     suspend fun getItem(id: String): ListItemEntity?
 
