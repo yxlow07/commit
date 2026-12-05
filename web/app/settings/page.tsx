@@ -258,7 +258,7 @@ function ArchivedSection() {
   const online = useOnline();
   const commitmentsQ = useTable("commitments");
   const all = commitmentsQ.data ?? [];
-  const archived = all.filter((c) => c.archived).sort((a, b) => b.updated_at - a.updated_at);
+  const archived = all.filter((c) => c.archived && c.type !== "list").sort((a, b) => b.updated_at - a.updated_at);
   const nextOrder = () => Math.max(-1, ...all.filter((c) => !c.archived).map((c) => c.sort_order)) + 1;
 
   return (

@@ -16,11 +16,11 @@ export const PAGES = [
   { href: "/settings", label: "Settings" },
 ] as const;
 
-/** Live commitments in their saved order. */
+/** Live commitments in their saved order (lists are phone-only for now). */
 export function useCommitments(): Commitment[] {
   const q = useTable("commitments");
   return useMemo(
-    () => (q.data ?? []).filter((c) => !c.archived).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
+    () => (q.data ?? []).filter((c) => !c.archived && c.type !== "list").sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
     [q.data],
   );
 }

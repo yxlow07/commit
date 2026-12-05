@@ -63,7 +63,7 @@ export default function AgendaPage() {
               <TodoSection key={title} title={title} danger={title === "Overdue"}>
                 {list.map((i) => {
                   const t = ticks.ticked.get(i.todo.id);
-                  return <TodoRow key={i.todo.id} row={row(i)} checked={!!t} fading={t?.fading} onToggle={(done) => (done ? ticks.tick(i) : ticks.untick(i))} />;
+                  return <TodoRow key={i.todo.id} row={row(i)} showNote={false} checked={!!t} fading={t?.fading} onToggle={(done) => (done ? ticks.tick(i) : ticks.untick(i))} />;
                 })}
               </TodoSection>
             );

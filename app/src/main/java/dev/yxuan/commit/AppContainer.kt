@@ -73,6 +73,11 @@ class AppContainer(context: Context) {
         dev.yxuan.commit.data.repo.CollectionRepository(database, clock, collectionPhotos) { syncManager.requestSync() }
     }
 
+    /** Lists are app-only: no widget, alarms or recaps, so edits only need to sync. */
+    val listRepository by lazy {
+        dev.yxuan.commit.data.repo.ListRepository(database, clock) { syncManager.requestSync() }
+    }
+
     val settingsRepository by lazy {
         SettingsRepository(database, clock) {
             // Recap and chore reminder times (and the theme) live in settings; upload right away.

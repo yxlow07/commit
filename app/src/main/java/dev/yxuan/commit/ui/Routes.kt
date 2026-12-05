@@ -41,6 +41,10 @@ data class RecapRoute(val kind: String, val epochDay: Long = NO_DAY, val at: Lon
 @Serializable
 data class TodoEditorRoute(val todoId: String? = null, val commitmentId: String? = null)
 
+/** A list (commitment of type LIST): its entries. */
+@Serializable
+data class ListRoute(val id: String)
+
 /** A collection (commitment of type COLLECTION): its groups and items. */
 @Serializable
 data class CollectionRoute(val id: String)

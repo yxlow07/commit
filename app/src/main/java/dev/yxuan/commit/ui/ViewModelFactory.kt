@@ -26,7 +26,7 @@ private val CreationExtras.container: AppContainer
 
 /** Builds every screen ViewModel from the [AppContainer]. */
 val AppViewModelFactory: ViewModelProvider.Factory = viewModelFactory {
-    initializer { TodayViewModel(container.commitmentRepository, container.todoRepository, container.routineRepository, container.collectionRepository, container.clock) }
+    initializer { TodayViewModel(container.commitmentRepository, container.todoRepository, container.routineRepository, container.collectionRepository, container.listRepository, container.clock) }
     initializer {
         CommitmentDetailViewModel(createSavedStateHandle(), container.commitmentRepository, container.todoRepository)
     }
@@ -42,6 +42,9 @@ val AppViewModelFactory: ViewModelProvider.Factory = viewModelFactory {
     initializer { HistoryViewModel(container.historyRepository, container.clock) }
     initializer { SessionDetailViewModel(createSavedStateHandle(), container.historyRepository) }
     initializer { RecapViewModel(createSavedStateHandle(), container.recapRepository) }
+    initializer {
+        dev.yxuan.commit.ui.lists.ListViewModel(createSavedStateHandle(), container.commitmentRepository, container.listRepository)
+    }
     initializer {
         dev.yxuan.commit.ui.collection.CollectionViewModel(createSavedStateHandle(), container.commitmentRepository, container.collectionRepository, container.collectionPhotos)
     }

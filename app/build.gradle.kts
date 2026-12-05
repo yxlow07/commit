@@ -29,8 +29,8 @@ android {
         applicationId = "dev.yxuan.commit"
         minSdk = 31
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.2.1"
+        versionCode = 6
+        versionName = "1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -63,6 +63,13 @@ android {
                 enable = true
             }
             proguardFiles("proguard-rules.pro")
+        }
+    }
+    // MapLibre ships a large native library for each of four processor types. Compressed, they keep the
+    // APK (a direct download) small, at the cost of being unpacked at install.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
     lint {
@@ -108,7 +115,8 @@ dependencies {
     implementation(libs.androidx.glance.material3)
     // Collection photos (local files).
     implementation(libs.coil.compose)
-
+    // The map for picking a list entry's place (OpenStreetMap tiles, no key).
+    implementation(libs.maplibre)
 
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)

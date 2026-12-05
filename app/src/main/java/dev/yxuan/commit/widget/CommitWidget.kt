@@ -62,6 +62,7 @@ import dev.yxuan.commit.domain.TodoItem
 import dev.yxuan.commit.quickadd.QuickAddActivity
 import dev.yxuan.commit.ui.format.DueLabels
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import java.time.Clock
 
 /** Per-widget-instance state: the selected commitment (phone-only, not synced). */
@@ -100,6 +101,8 @@ class CommitWidget : GlanceAppWidget() {
         val container = context.appContainer
         val clock = container.clock
         val tabsFlow = container.commitmentRepository.observeWidgetTabs()
+        // Commitments that could be tabs, ticked or not: tells "none yet" from "all unticked".
+        val choicesFlow = container.commitmentRepository.observeActive().map { list -> list.count { it.type.onWidget } }
         // One-off todos finished in the last day are included so a just-ticked row can stay visible.
         val todosFlow = container.todoRepository.observeForWidget(clock.millis() - 24 * 60 * 60 * 1000L)
         val routinesFlow = container.routineRepository.observeSummaries()
@@ -107,6 +110,7 @@ class CommitWidget : GlanceAppWidget() {
         val themeFlow = container.themeRepository.observeActive()
         // Load once up front so the first frame already has data (no empty flash).
         val initialTabs = tabsFlow.first()
+        val initialChoices = choicesFlow.first()
         val initialTodos = todosFlow.first()
         val initialRoutines = routinesFlow.first()
         val initialLive = liveFlow.first()
@@ -114,6 +118,7 @@ class CommitWidget : GlanceAppWidget() {
 
         provideContent {
             val tabs by tabsFlow.collectAsState(initialTabs)
+            val choices by choicesFlow.collectAsState(initialChoices)
             val todos by todosFlow.collectAsState(initialTodos)
             val routines by routinesFlow.collectAsState(initialRoutines)
             val live by liveFlow.collectAsState(initialLive)
@@ -133,7 +138,7 @@ class CommitWidget : GlanceAppWidget() {
               SquirclePanel(radius, colors.panel, colors.surface, PANEL_ALPHA, GlanceModifier.fillMaxSize().appWidgetBackground()) {
                 Column(GlanceModifier.fillMaxSize().padding(start = 20.dp, end = 6.dp, top = 16.dp, bottom = WIDGET_BOTTOM_PADDING)) {
                     if (tabs.isEmpty()) {
-                        NoCommitments()
+                        if (choices == 0) NoCommitments() else NothingTicked()
                         return@Column
                     }
                     TabRow(tabs, selected)
@@ -424,6 +429,18 @@ private fun AddButton(commitmentId: String?) {
 }
 
 /** "Add your first commitment" with a button that opens the app on the new-commitment screen. */
+@Composable
+private fun NothingTicked() {
+    val c = LocalWidgetColors.current
+    Column(GlanceModifier.fillMaxSize().padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Nothing is ticked for the widget.", style = TextStyle(color = c.textStrong, fontSize = 15.sp))
+        Spacer(GlanceModifier.height(4.dp))
+        Text("Choose in Settings, under Show on widget.", style = TextStyle(color = c.muted, fontSize = 13.sp))
+        Spacer(GlanceModifier.height(12.dp))
+        WidgetButton("Open Commit", actionStartActivity<MainActivity>(), primary = true)
+    }
+}
+
 @Composable
 private fun NoCommitments() {
     val c = LocalWidgetColors.current

@@ -161,7 +161,7 @@ class SyncEngine(
         /** Synced tables, parents first. `active_workout` is phone-only. */
         val TABLES = listOf(
             "commitments", "todos", "completions", "routines", "exercises",
-            "workout_sessions", "workout_sets", "collection_groups", "collection_items", "themes", "settings",
+            "workout_sessions", "workout_sets", "collection_groups", "collection_items", "list_items", "themes", "settings",
         )
         private val PHONE_ONLY_COLUMNS = setOf("dirty", "photo_dirty")
         const val PUSH_BATCH = 200

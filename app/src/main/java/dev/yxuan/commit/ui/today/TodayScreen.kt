@@ -112,11 +112,15 @@ class TodayViewModel(
     private val todoRepository: TodoRepository,
     routines: RoutineRepository,
     collections: dev.yxuan.commit.data.repo.CollectionRepository,
+    lists: dev.yxuan.commit.data.repo.ListRepository,
     private val clock: Clock,
 ) : ViewModel() {
     val state: StateFlow<TodayState> = combine(
         commitments.observeActive(), todoRepository.observeOpenAll(), routines.observeSummaries(), collections.observeProgress(),
-    ) { list, open, routineList, progress -> build(list, open, routineList, progress.associateBy { it.commitmentId }) }
+        lists.observeProgress(),
+    ) { list, open, routineList, progress, listProgress ->
+        build(list, open, routineList, progress.associateBy { it.commitmentId }, listProgress.associateBy { it.commitmentId })
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayState("", emptyList(), loaded = false))
 
     fun reorder(ids: List<String>) {
@@ -136,6 +140,7 @@ class TodayViewModel(
         open: List<TodoEntity>,
         routineList: List<RoutineSummary>,
         progress: Map<String, dev.yxuan.commit.data.db.dao.CollectionProgress>,
+        listProgress: Map<String, dev.yxuan.commit.data.db.dao.ListProgress>,
     ): TodayState {
         val today = LocalDate.now(clock)
         val items = open.map { TodoItem.of(it, clock) }.filter { !it.isDone }
@@ -168,6 +173,16 @@ class TodayViewModel(
                         else -> "${p.total - p.collected} still to find"
                     }
                     TodayRow(c, detail, null, trailing = p?.let { "${it.collected}/${it.total}" })
+                }
+                CommitmentType.LIST -> {
+                    val p = listProgress[c.id]
+                    val detail = when {
+                        p == null || p.total == 0 -> "Nothing on it yet"
+                        p.open == 0 -> "All ticked off"
+                        p.open == p.total -> "${p.total} on the list"
+                        else -> "${p.total - p.open} ticked off"
+                    }
+                    TodayRow(c, detail, null, trailing = p?.open?.takeIf { it > 0 }?.toString())
                 }
                 CommitmentType.STANDARD -> {
                     val mine = byCommitment[c.id].orEmpty()
@@ -224,6 +239,7 @@ class TodayViewModel(
 fun TodayScreen(
     onOpenCommitment: (String) -> Unit,
     onOpenCollection: (String) -> Unit,
+    onOpenList: (String) -> Unit,
     onOpenRoutine: (String) -> Unit,
     onOpenLive: () -> Unit,
     modifier: Modifier = Modifier,
@@ -285,6 +301,7 @@ fun TodayScreen(
         // reordered on its own: drag by the handle, or hold anywhere on the row.
         val todoRows = shownRows.filter { it.commitment.type == CommitmentType.STANDARD }
         val collectionRows = shownRows.filter { it.commitment.type == CommitmentType.COLLECTION }
+        val listRows = shownRows.filter { it.commitment.type == CommitmentType.LIST }
 
         fun group(rows: List<TodayRow>) {
             val groupIds = rows.map { it.commitment.id }
@@ -302,8 +319,11 @@ fun TodayScreen(
                     trailingStyle = t.tabSelected.tnum(),
                     minHeight = 64.dp,
                     onClick = {
-                        if (row.commitment.type == CommitmentType.COLLECTION) onOpenCollection(row.commitment.id)
-                        else onOpenCommitment(row.commitment.id)
+                        when (row.commitment.type) {
+                            CommitmentType.COLLECTION -> onOpenCollection(row.commitment.id)
+                            CommitmentType.LIST -> onOpenList(row.commitment.id)
+                            else -> onOpenCommitment(row.commitment.id)
+                        }
                     },
                     modifier = Modifier
                         .then(if (reorder.dragging == id) Modifier else Modifier.animateItem())
@@ -322,6 +342,13 @@ fun TodayScreen(
             group(todoRows)
         }
         workoutSections(workouts, onOpenRoutine, onOpenLive, topGap = state.rows.isNotEmpty())
+        // Lists: undated, app-only; each with how many entries are still open.
+        if (listRows.isNotEmpty()) {
+            item(key = "lists-header") {
+                SectionHeader("Lists", Glyph.Plus, "New list", onAction = { creatingType = CommitmentType.LIST; creating = true }, modifier = Modifier.padding(top = Space.xxl))
+            }
+            group(listRows)
+        }
         // Collections: standalone trackers, each with how much of it is collected.
         if (collectionRows.isNotEmpty()) {
             item(key = "collections-header") {
@@ -390,7 +417,6 @@ internal fun LazyListScope.timeSections(rows: List<AgendaRow>, onEdit: (String) 
                 onClick = { onEdit(i.todo.id) },
                 secondLine = second,
                 secondLineColor = lerp(Commit.colors.muted, Color(r.commitment.color), 0.35f),
-                description = i.todo.description,
                 modifier = Modifier.animateItem(),
             )
         }

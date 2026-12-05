@@ -188,6 +188,7 @@ private fun CommitNavHost(pendingRoute: Any?, onRouteOpened: () -> Unit) {
                             NavTab.Commitments -> TodayScreen(
                                 onOpenCommitment = { nav.navigate(CommitmentRoute(it)) },
                                 onOpenCollection = { nav.navigate(dev.yxuan.commit.ui.CollectionRoute(it)) },
+                                onOpenList = { nav.navigate(dev.yxuan.commit.ui.ListRoute(it)) },
                                 onOpenRoutine = { nav.navigate(RoutineEditorRoute(it)) },
                                 onOpenLive = openLive,
                                 startCreating = newCommitment,
@@ -239,6 +240,9 @@ private fun CommitNavHost(pendingRoute: Any?, onRouteOpened: () -> Unit) {
         }
         composable<dev.yxuan.commit.ui.CollectionRoute> {
             dev.yxuan.commit.ui.collection.CollectionScreen(onBack = { nav.popBackStack() })
+        }
+        composable<dev.yxuan.commit.ui.ListRoute> {
+            dev.yxuan.commit.ui.lists.ListScreen(onBack = { nav.popBackStack() })
         }
         composable<SessionDetailRoute> {
             SessionDetailScreen(onBack = { nav.popBackStack() })

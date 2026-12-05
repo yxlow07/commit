@@ -14,7 +14,8 @@ interface Synced {
 }
 
 /** standard = todos, workout = routines, collection = a standalone collection tracker. */
-export type CommitmentType = "standard" | "workout" | "collection";
+/** "list" commitments live in the phone app only for now; the website hides them. */
+export type CommitmentType = "standard" | "workout" | "collection" | "list";
 
 export interface Commitment extends Synced {
   name: string;

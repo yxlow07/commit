@@ -106,15 +106,15 @@ function focusRow(from: HTMLElement, delta: number) {
  * right. The row is a button that opens the edit panel; the checkbox is a separate button.
  * Keys on a focused row: ↑ ↓ / J K move, Enter opens, X ticks, Delete deletes (with undo).
  */
-export function TodoRow({ row, checked, fading, onToggle }: { row: RowData; checked: boolean; fading?: boolean; onToggle: (done: boolean) => void }) {
+export function TodoRow({ row, checked, fading, onToggle, showNote = true }: { row: RowData; checked: boolean; fading?: boolean; onToggle: (done: boolean) => void; showNote?: boolean }) {
   const panel = usePanel();
   const online = useOnline();
   const qc = useQueryClient();
   const toast = useToast();
   const { item } = row;
   const selected = panel.current === item.todo.id;
-  // The description's first non-blank line, under the title.
-  const firstLine = item.todo.description?.split("\n").find((l) => l.trim());
+  // The description's first non-blank line, under the title (left out on Agenda, which is busy enough).
+  const firstLine = !showNote ? undefined : item.todo.description?.split("\n").find((l) => l.trim());
   const note = firstLine ? plainText(firstLine).trim() : undefined;
 
   async function remove() {

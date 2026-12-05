@@ -84,6 +84,7 @@ fun CommitmentDialog(
     CommitDialog(
         title = when (initial?.type ?: type) {
             CommitmentType.COLLECTION -> if (initial == null) "New collection" else "Edit collection"
+            CommitmentType.LIST -> if (initial == null) "New list" else "Edit list"
             CommitmentType.WORKOUT -> if (initial == null) "New workout" else "Edit workout"
             CommitmentType.STANDARD -> if (initial == null) "New commitment" else "Edit commitment"
         },
@@ -98,6 +99,7 @@ fun CommitmentDialog(
             PrimaryButton(
                 if (initial != null) "Save" else when (type) {
                     CommitmentType.COLLECTION -> "Add collection"
+                    CommitmentType.LIST -> "Add list"
                     CommitmentType.WORKOUT -> "Add workout"
                     CommitmentType.STANDARD -> "Add commitment"
                 },
@@ -115,10 +117,10 @@ fun CommitmentDialog(
         if (initial == null) {
             Column {
                 FieldLabel("Type")
-                SegmentedControl(CommitmentType.entries, type, { type = it }, label = { when (it) { CommitmentType.STANDARD -> "Todos"; CommitmentType.WORKOUT -> "Workout"; CommitmentType.COLLECTION -> "Collection" } })
+                SegmentedControl(CommitmentType.entries, type, { type = it }, label = { when (it) { CommitmentType.STANDARD -> "Todos"; CommitmentType.WORKOUT -> "Workout"; CommitmentType.COLLECTION -> "Collection"; CommitmentType.LIST -> "List" } })
             }
-        } else if (initial.type != CommitmentType.COLLECTION) {
-            // Collections never show on the widget.
+        } else if (initial.type.onWidget) {
+            // Collections and lists never show on the widget.
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Show on widget", style = Commit.type.body, color = c.ink, modifier = Modifier.weight(1f))
                 CommitSwitch(showInWidget, { showInWidget = it })

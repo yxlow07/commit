@@ -30,8 +30,8 @@ class CommitmentRepository(
                 type = type,
                 color = color,
                 sortOrder = dao.maxSortOrder() + 1,
-                // Collections are standalone trackers: never a widget tab.
-                showInWidget = type != CommitmentType.COLLECTION,
+                // Collections and lists live in the app only: never a widget tab.
+                showInWidget = type.onWidget,
             )
         )
         listener.onDataChanged()
@@ -40,6 +40,8 @@ class CommitmentRepository(
 
     suspend fun update(id: String, name: String, color: Int, showInWidget: Boolean) =
         edit(id) { it.copy(name = name.trim(), color = color, showInWidget = showInWidget) }
+
+    suspend fun setShowInWidget(id: String, show: Boolean) = edit(id) { it.copy(showInWidget = show) }
 
     suspend fun archive(id: String) = edit(id) { it.copy(archived = true) }
 

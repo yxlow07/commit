@@ -1,5 +1,13 @@
 package dev.yxuan.commit.ui.settings
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import dev.yxuan.commit.data.db.entity.CommitmentEntity
+import dev.yxuan.commit.data.db.entity.CommitmentType
+import dev.yxuan.commit.ui.components.CommitCheckbox
 import kotlinx.coroutines.flow.map
 import dev.yxuan.commit.data.repo.CommitmentRepository
 import androidx.compose.foundation.clickable
@@ -50,8 +58,17 @@ import java.time.LocalTime
 class SettingsViewModel(
     private val repo: SettingsRepository,
     themeRepo: ThemeRepository,
-    commitmentRepo: CommitmentRepository,
+    private val commitmentRepo: CommitmentRepository,
 ) : ViewModel() {
+    /** The commitments that can be widget tabs, in the app's order. */
+    val widgetChoices: StateFlow<List<CommitmentEntity>> =
+        commitmentRepo.observeActive().map { list -> list.filter { it.type.onWidget } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setShowInWidget(id: String, show: Boolean) {
+        viewModelScope.launch { commitmentRepo.setShowInWidget(id, show) }
+    }
+
     val archivedCount: StateFlow<Int> =
         commitmentRepo.observeArchived().map { it.size }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
@@ -78,6 +95,7 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val activeTheme by viewModel.activeTheme.collectAsStateWithLifecycle()
     val archivedCount by viewModel.archivedCount.collectAsStateWithLifecycle()
+    val widgetChoices by viewModel.widgetChoices.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val c = Commit.colors
 
@@ -113,6 +131,30 @@ fun SettingsScreen(
         Spacer(Modifier.height(Space.section))
         SectionHeading("Appearance")
         NavRow(title = "Themes", trailing = activeTheme.spec.name, onClick = onOpenTheme)
+
+        if (widgetChoices.isNotEmpty()) {
+            Spacer(Modifier.height(Space.section))
+            SectionHeading("Show on widget")
+            widgetChoices.forEach { item ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = Space.rowApp)
+                        .toggleable(value = item.showInWidget, role = Role.Checkbox) { viewModel.setShowInWidget(item.id, it) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                        Text(item.name, style = Commit.type.body, color = c.ink)
+                        Text(if (item.type == CommitmentType.WORKOUT) "Workouts" else "Todos", style = Commit.type.meta, color = c.muted)
+                    }
+                    // The row is the toggle; the circle only shows its state.
+                    Box(Modifier.clearAndSetSemantics {}) {
+                        CommitCheckbox(item.showInWidget, { viewModel.setShowInWidget(item.id, it) }, item.name, Modifier.offset(x = 10.dp))
+                    }
+                }
+            }
+            Text("Unticked ones also leave the widget's Agenda.", style = Commit.type.meta, color = c.muted)
+        }
 
         Spacer(Modifier.height(Space.section))
         SectionHeading("Commitments")
