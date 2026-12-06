@@ -110,7 +110,7 @@ class ListViewModel(
     }
 }
 
-private val ListItemEntity.place: Place?
+internal val ListItemEntity.place: Place?
     get() = locationName?.let { Place(it, locationAddress, locationLat, locationLng) }
 
 /**
@@ -216,7 +216,7 @@ fun ListScreen(onBack: () -> Unit, viewModel: ListViewModel = viewModel(factory 
     editing?.let { id ->
         val item = if (id == NEW) null else all.firstOrNull { it.id == id }
         if (id == NEW || item != null) {
-            ItemDialog(
+            ListItemDialog(
                 item = item,
                 // Where a new pin starts looking: the latest place already on this list.
                 nearby = all.filter { it.locationLat != null }.maxByOrNull { it.updatedAt }?.place,
@@ -280,8 +280,9 @@ private fun PlaceLink(name: String, color: Color, onClick: () -> Unit) {
     }
 }
 
+/** Add or edit a list entry: title, place and description. Also the widget's + popup. */
 @Composable
-private fun ItemDialog(
+internal fun ListItemDialog(
     item: ListItemEntity?,
     nearby: Place?,
     onDismiss: () -> Unit,

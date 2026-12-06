@@ -24,6 +24,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
@@ -67,7 +68,6 @@ import dev.yxuan.commit.domain.TodoItem
 import dev.yxuan.commit.quickadd.QuickAddActivity
 import dev.yxuan.commit.ui.format.DueLabels
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import java.time.Clock
 
 /** Per-widget-instance state: the selected commitment (phone-only, not synced). */
@@ -109,8 +109,8 @@ class CommitWidget : GlanceAppWidget() {
         val container = context.appContainer
         val clock = container.clock
         val tabsFlow = container.commitmentRepository.observeWidgetTabs()
-        // Commitments that could be tabs, ticked or not: tells "none yet" from "all unticked".
-        val choicesFlow = container.commitmentRepository.observeActive().map { list -> list.size }
+        // Every active commitment, ticked for the widget or not: the Agenda tab lists them all.
+        val choicesFlow = container.commitmentRepository.observeActive()
         // One-off todos finished in the last day are included so a just-ticked row can stay visible.
         val todosFlow = container.todoRepository.observeForWidget(clock.millis() - 24 * 60 * 60 * 1000L)
         val routinesFlow = container.routineRepository.observeSummaries()
@@ -151,15 +151,15 @@ class CommitWidget : GlanceAppWidget() {
             CompositionLocalProvider(LocalWidgetColors provides colors, LocalWidgetButtonRadius provides buttonRadiusFor(radius)) {
               SquirclePanel(radius, colors.panel, colors.surface, PANEL_ALPHA, GlanceModifier.fillMaxSize().appWidgetBackground()) {
                 Column(GlanceModifier.fillMaxSize().padding(start = 20.dp, end = 6.dp, top = 16.dp, bottom = WIDGET_BOTTOM_PADDING)) {
-                    if (tabs.isEmpty()) {
-                        if (choices == 0) NoCommitments() else NothingTicked()
+                    if (choices.isEmpty()) {
+                        NoCommitments()
                         return@Column
                     }
                     TabRow(tabs, selected)
                     if (selected == null) {
-                        // Same list as the app's Agenda page: open todos from every non-workout
-                        // commitment, soonest first, each with its commitment's name underneath.
-                        val byId = tabs.filter { it.type == CommitmentType.STANDARD }.associateBy { it.id }
+                        // Same list as the app's Agenda page: open todos from every todo commitment,
+                        // ticked for the widget or not, soonest first, each with its commitment's name underneath.
+                        val byId = choices.filter { it.type == CommitmentType.STANDARD }.associateBy { it.id }
                         val mine = todos.filter { it.commitmentId in byId }.map { TodoItem.of(it, clock) }
                         TodoArea(null, withTickedRows(mine, recentlyDone), clock, byId)
                     } else if (selected.type == CommitmentType.WORKOUT) {
@@ -382,7 +382,8 @@ private fun TodoArea(commitment: CommitmentEntity?, items: List<TodoItem>, clock
                 Text(summary, style = TextStyle(color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium))
             }
             Spacer(GlanceModifier.defaultWeight())
-            AddButton(commitment?.id)
+            val params = if (commitment == null) actionParametersOf() else actionParametersOf(CommitmentIdParam to commitment.id)
+            AddButton(actionStartActivity<QuickAddActivity>(params), "Add todo")
         }
     }
 }
@@ -451,17 +452,16 @@ private fun Checkbox(todoId: String, row: Int, title: String, checked: Boolean) 
 }
 
 /**
- * Primary round add button (44 dp) → quick-add popup over the home screen, on this tab. On Agenda
- * ([commitmentId] null) the popup preselects the first commitment and you can pick another there.
+ * Primary round add button (44 dp) running [action]: the quick-add popup over the home screen. On the
+ * Agenda tab the todo popup preselects the first commitment and you can pick another there.
  */
 @Composable
-private fun AddButton(commitmentId: String?) {
+internal fun AddButton(action: Action, description: String) {
     val c = LocalWidgetColors.current
-    val params = if (commitmentId == null) actionParametersOf() else actionParametersOf(CommitmentIdParam to commitmentId)
     Box(
         GlanceModifier.size(44.dp)
-            .clickable(actionStartActivity<QuickAddActivity>(params))
-            .semantics { contentDescription = "Add todo" },
+            .clickable(action)
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         SquircleTile(44.dp, LocalWidgetButtonRadius.current, c.ink)
@@ -471,18 +471,6 @@ private fun AddButton(commitmentId: String?) {
 }
 
 /** "Add your first commitment" with a button that opens the app on the new-commitment screen. */
-@Composable
-private fun NothingTicked() {
-    val c = LocalWidgetColors.current
-    Column(GlanceModifier.fillMaxSize().padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Nothing is ticked for the widget.", style = TextStyle(color = c.textStrong, fontSize = 15.sp))
-        Spacer(GlanceModifier.height(4.dp))
-        Text("Choose in Settings, under Show on widget.", style = TextStyle(color = c.muted, fontSize = 13.sp))
-        Spacer(GlanceModifier.height(12.dp))
-        WidgetButton("Open Commit", actionStartActivity<MainActivity>(), primary = true, stretch = false)
-    }
-}
-
 @Composable
 private fun NoCommitments() {
     val c = LocalWidgetColors.current

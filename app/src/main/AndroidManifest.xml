@@ -50,6 +50,18 @@
             android:theme="@style/Theme.Commit.QuickAdd"
             android:windowSoftInputMode="adjustResize|stateVisible" />
 
+        <!-- Same popup for a new list entry or collection item from the widget. -->
+        <activity
+            android:name=".quickadd.QuickEntryActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/quick_add_label"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Commit.QuickAdd"
+            android:windowSoftInputMode="adjustResize|stateVisible" />
+
         <receiver
             android:name=".widget.CommitWidgetReceiver"
             android:exported="true">

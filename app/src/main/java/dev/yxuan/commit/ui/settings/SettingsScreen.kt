@@ -159,7 +159,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            Text("Unticked todos also leave the widget's Agenda.", style = Commit.type.meta, color = c.muted)
+            Text("Unticked commitments lose their tab. Todos still show on the widget's Agenda.", style = Commit.type.meta, color = c.muted)
         }
 
         Spacer(Modifier.height(Space.section))

@@ -194,7 +194,7 @@ class QuickAddActivity : ComponentActivity() {
  * sides, 24 dp top). Tapping the scrim or Back cancels; Save is disabled until the title has a character.
  */
 @Composable
-private fun QuickAddDialog(
+internal fun QuickAddDialog(
     glass: Boolean,
     title: String,
     onDismiss: () -> Unit,
@@ -202,6 +202,7 @@ private fun QuickAddDialog(
     onSave: () -> Unit,
     autoFocus: Boolean,
     onDelete: (() -> Unit)?,
+    saveLabel: String = "Save todo",
     content: @Composable (FocusRequester) -> Unit,
 ) {
     val focus = remember { FocusRequester() }
@@ -226,7 +227,7 @@ private fun QuickAddDialog(
                     Spacer(Modifier.weight(1f))
                 }
                 TextAction("Cancel", onClick = onDismiss)
-                PrimaryButton("Save todo", onClick = onSave, enabled = canSave)
+                PrimaryButton(saveLabel, onClick = onSave, enabled = canSave)
             },
             modifier = Modifier
                 .widthIn(max = 480.dp)

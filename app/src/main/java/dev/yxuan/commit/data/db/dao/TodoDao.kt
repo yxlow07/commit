@@ -35,13 +35,14 @@ interface TodoDao {
     fun observeOpenForWidget(): Flow<List<TodoEntity>>
 
     /**
-     * Todos of the commitments shown on the widget: open ones plus one-off todos finished since
-     * [since], so a just-ticked row can stay visible (checked) until the tab changes.
+     * Todos of every active commitment, shown on the widget or not (the Agenda tab lists them all):
+     * open ones plus one-off todos finished since [since], so a just-ticked row can stay visible
+     * (checked) until the tab changes.
      */
     @Query(
         "SELECT t.* FROM todos t JOIN commitments c ON c.id = t.commitment_id " +
             "WHERE t.deleted = 0 AND (t.done_at IS NULL OR t.done_at >= :since) " +
-            "AND c.deleted = 0 AND c.archived = 0 AND c.show_in_widget = 1 " +
+            "AND c.deleted = 0 AND c.archived = 0 " +
             "ORDER BY t.due_at IS NULL, t.due_at, t.title COLLATE NOCASE"
     )
     fun observeForWidget(since: Long): Flow<List<TodoEntity>>

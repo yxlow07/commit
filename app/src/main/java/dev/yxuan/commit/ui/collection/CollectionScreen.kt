@@ -357,7 +357,7 @@ fun CollectionScreen(onBack: () -> Unit, viewModel: CollectionViewModel = viewMo
     }
     val editorGroup = editing?.groupId ?: adding
     if (editorGroup != null) {
-        ItemDialog(
+        CollectionItemDialog(
             initial = editing,
             groups = state.groups,
             groupId = editorGroup,
@@ -540,7 +540,7 @@ private fun ImportHelpDialog(onDismiss: () -> Unit, onChoose: () -> Unit) {
 
 /** Add or edit an item: name, photo (camera or gallery), group, collected; delete when editing. */
 @Composable
-private fun ItemDialog(
+internal fun CollectionItemDialog(
     initial: CollectionItemEntity?,
     groups: List<CollectionGroupEntity>,
     groupId: String,

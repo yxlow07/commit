@@ -38,6 +38,7 @@ import dev.yxuan.commit.R
 import dev.yxuan.commit.data.db.dao.CollectionWidgetItem
 import dev.yxuan.commit.data.db.entity.CommitmentEntity
 import dev.yxuan.commit.data.db.entity.ListItemEntity
+import dev.yxuan.commit.quickadd.QuickEntryActivity
 
 /** A widget's views travel to the launcher in one size-limited parcel; the footer still counts the rest. */
 private const val MAX_SCROLL_ROWS = 40
@@ -66,12 +67,14 @@ internal fun ListArea(commitment: CommitmentEntity, items: List<ListItemEntity>,
     }
     val open = entries.count { !it.done }
     val openList = actionStartActivity<MainActivity>(actionParametersOf(OpenListParam to commitment.id))
+    val add = actionStartActivity<QuickEntryActivity>(actionParametersOf(CommitmentIdParam to commitment.id))
     EntryArea(
         entries = shownEntries(entries, ticked),
         empty = "Nothing left on ${commitment.name}.",
         summary = if (open == 0) "All ticked off" else "$open to go",
-        openLabel = "Open ${commitment.name}",
+        addLabel = "Add to ${commitment.name}",
         onOpen = openList,
+        onAdd = add,
         toggle = { entry, row -> actionRunCallback<ToggleListItemAction>(actionParametersOf(EntryIdParam to entry.id, DoneParam to !entry.done, RowParam to row)) },
     )
 }
@@ -85,20 +88,22 @@ internal fun CollectionArea(commitment: CommitmentEntity, items: List<Collection
         entries = shownEntries(entries, ticked),
         empty = if (entries.isEmpty()) "Nothing in ${commitment.name} yet." else "All collected.",
         summary = "$collected of ${entries.size} collected",
-        openLabel = "Open ${commitment.name}",
+        addLabel = "Add to ${commitment.name}",
         onOpen = actionStartActivity<MainActivity>(actionParametersOf(OpenCollectionParam to commitment.id)),
+        onAdd = actionStartActivity<QuickEntryActivity>(actionParametersOf(CommitmentIdParam to commitment.id)),
         toggle = { entry, row -> actionRunCallback<ToggleCollectionItemAction>(actionParametersOf(EntryIdParam to entry.id, DoneParam to !entry.done, RowParam to row)) },
     )
 }
 
-/** Rows and a footer (count, and "Open" into the app), fitting rows the way the todo tabs do. */
+/** Rows and a footer (count, and + for a new entry; a row opens the app), fitting rows the way the todo tabs do. */
 @Composable
 private fun EntryArea(
     entries: List<WidgetEntry>,
     empty: String,
     summary: String,
-    openLabel: String,
+    addLabel: String,
     onOpen: Action,
+    onAdd: Action,
     toggle: (WidgetEntry, Int) -> Action,
 ) {
     val c = LocalWidgetColors.current
@@ -119,10 +124,10 @@ private fun EntryArea(
                 else -> Column(GlanceModifier.fillMaxWidth()) { entries.take(if (large) fit else maxRows).forEachIndexed { i, e -> EntryRow(e, onOpen, toggle(e, i)) } }
             }
         }
-        Row(GlanceModifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (!small) Text(summary, style = TextStyle(color = c.muted, fontSize = 13.sp))
             Spacer(GlanceModifier.defaultWeight())
-            WidgetButton("Open", onOpen, primary = true, stretch = false, modifier = GlanceModifier.semantics { contentDescription = openLabel }, height = 44.dp)
+            AddButton(onAdd, addLabel)
         }
     }
 }

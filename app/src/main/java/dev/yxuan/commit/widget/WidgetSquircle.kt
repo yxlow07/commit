@@ -98,8 +98,10 @@ private fun Corner(side: Int, radiusPx: Float, part: SquircleBitmaps.Part, color
 @Composable
 internal fun SquirclePanel(radius: Dp, color: ColorProvider, solid: ColorProvider, alpha: Float, modifier: GlanceModifier, content: @Composable () -> Unit) {
     // Corners are a quarter of a square twice their reach: the square's own corners never meet.
+    // The bitmap is exactly as many pixels as the corner view, so the launcher never rescales it:
+    // a rescaled edge blends with what is behind it and shows as a faint line against the straight runs.
     val reach = radius * (1 + Squircle.SMOOTHING)
-    val side = px(reach * 2)
+    val side = px(reach) * 2
     val r = side * (radius / (reach * 2))
     Box(modifier) {
         Column(GlanceModifier.fillMaxSize()) {
