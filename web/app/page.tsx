@@ -59,7 +59,9 @@ export default function CommitmentsPage() {
   const todoGroup = commitments.filter((c) => c.type === "standard");
   const workoutGroup = commitments.filter((c) => c.type === "workout");
   const collectionGroup = commitments.filter((c) => c.type === "collection");
+  const listGroup = commitments.filter((c) => c.type === "list");
   const progress = useCollectionProgress();
+  const listCounts = useListCounts();
 
   const late = open.filter((i) => isLate(i.dueAt, i.hasTime, now)).length;
   const dueToday = open.filter((i) => !isLate(i.dueAt, i.hasTime, now) && i.dueAt != null && startOfDay(i.dueAt) === today).length;
@@ -132,6 +134,22 @@ export default function CommitmentsPage() {
               />
             </section>
           )}
+
+          {listGroup.length > 0 && (
+            <section className="flex flex-col" aria-labelledby="h-lists">
+              <SectionHeader id="h-lists" title="Lists">
+                <IconButton label="New list" onClick={() => setDialog({ commitment: null, type: "list" })}>{Icons.plus}</IconButton>
+              </SectionHeader>
+              <SortableList
+                items={listGroup}
+                getId={(c) => c.id}
+                getLabel={(c) => c.name}
+                onReorder={saveOrder}
+                className="flex flex-col"
+                renderItem={(c, handle) => <ListRow commitment={c} counts={listCounts.get(c.id)} handle={handle} />}
+              />
+            </section>
+          )}
         </>
       )}
 
@@ -173,6 +191,38 @@ function CollectionRow({ commitment: c, progress, handle }: { commitment: Commit
           <span className="block truncate text-body" style={tint(c.color)}>{detail}</span>
         </span>
         {progress && progress.total > 0 && <span className="text-tab tabular-nums" style={{ color: cssColor(c.color) }}>{progress.collected}/{progress.total}</span>}
+        <span className="text-faint">{Icons.chevron}</span>
+      </Link>
+    </div>
+  );
+}
+
+/** Open and done entries per list commitment. */
+function useListCounts(): Map<string, { open: number; done: number }> {
+  const itemsQ = useTable("list_items");
+  return useMemo(() => {
+    const out = new Map<string, { open: number; done: number }>();
+    for (const i of itemsQ.data ?? []) {
+      const n = out.get(i.commitment_id) ?? { open: 0, done: 0 };
+      if (i.done_at == null) n.open++; else n.done++;
+      out.set(i.commitment_id, n);
+    }
+    return out;
+  }, [itemsQ.data]);
+}
+
+/** A list: "3 to go" tinted, the open count large and light in its colour. */
+function ListRow({ commitment: c, counts, handle }: { commitment: Commitment; counts?: { open: number; done: number }; handle: React.ReactNode }) {
+  const detail = !counts || counts.open + counts.done === 0 ? "Nothing on it yet" : counts.open === 0 ? "All ticked off" : `${counts.open} to go`;
+  return (
+    <div className="-ml-9 flex items-center">
+      {handle}
+      <Link href={`/list?id=${c.id}`} className="-mr-3 flex min-h-[72px] min-w-0 flex-1 items-center gap-4 rounded-xl px-3 py-2 hover:bg-hover">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-row">{c.name}</span>
+          <span className="block truncate text-body" style={tint(c.color)}>{detail}</span>
+        </span>
+        {counts && counts.open > 0 && <span className="text-tab tabular-nums" style={{ color: cssColor(c.color) }}>{counts.open}</span>}
         <span className="text-faint">{Icons.chevron}</span>
       </Link>
     </div>

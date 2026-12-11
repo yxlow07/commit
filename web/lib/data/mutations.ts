@@ -49,10 +49,12 @@ async function reorderTo<T extends "commitments" | "routines" | "exercises">(
 
 // ---- Commitments (F1) ----
 
-export const createCommitment = (qc: QueryClient, name: string, type: CommitmentType, color: number, sortOrder: number) =>
+/** Todos and workouts start on the widget; collections and lists start off it (as on the phone). */
+export const onWidgetByDefault = (type: CommitmentType) => type === "standard" || type === "workout";
+
+export const createCommitment = (qc: QueryClient, name: string, type: CommitmentType, color: number, sortOrder: number, showInWidget = onWidgetByDefault(type)) =>
   insertRow(qc, "commitments", {
-    // Collections are standalone trackers: never a widget tab.
-    id: crypto.randomUUID(), name: name.trim(), type, color, sort_order: sortOrder, show_in_widget: type === "collection" ? 0 : 1, archived: 0,
+    id: crypto.randomUUID(), name: name.trim(), type, color, sort_order: sortOrder, show_in_widget: showInWidget ? 1 : 0, archived: 0,
   });
 
 export const updateCommitment = (qc: QueryClient, id: string, changes: Partial<Commitment>) =>

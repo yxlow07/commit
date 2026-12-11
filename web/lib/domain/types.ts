@@ -13,8 +13,7 @@ interface Synced {
   deleted: Flag;
 }
 
-/** standard = todos, workout = routines, collection = a standalone collection tracker. */
-/** "list" commitments live in the phone app only for now; the website hides them. */
+/** standard = todos, workout = routines, collection = a collection tracker, list = entries with places. */
 export type CommitmentType = "standard" | "workout" | "collection" | "list";
 
 export interface Commitment extends Synced {
@@ -110,6 +109,21 @@ export interface CollectionItem extends Synced {
   created_at: number;
 }
 
+/** An entry on a list: a title, optional formatted notes and an optional place; no dates. */
+export interface ListItem extends Synced {
+  commitment_id: string;
+  title: string;
+  description: string | null;
+  /** Set when ticked off; orders the Done tab. */
+  done_at: number | null;
+  sort_order: number;
+  location_name: string | null;
+  /** Street, city and country. Starts with U+2063 for a spot pinned by hand (see places.ts). */
+  location_address: string | null;
+  location_lat: number | null;
+  location_lng: number | null;
+}
+
 export interface Settings extends Synced {
   morning_recap_time: number;
   night_recap_time: number;
@@ -133,6 +147,7 @@ export interface Tables {
   workout_sets: WorkoutSet;
   collection_groups: CollectionGroup;
   collection_items: CollectionItem;
+  list_items: ListItem;
   settings: Settings;
   themes: Theme;
 }
@@ -141,5 +156,5 @@ export type TableName = keyof Tables;
 
 export const TABLES: TableName[] = [
   "commitments", "todos", "completions", "routines", "exercises", "workout_sessions", "workout_sets",
-  "collection_groups", "collection_items", "settings", "themes",
+  "collection_groups", "collection_items", "list_items", "settings", "themes",
 ];

@@ -258,7 +258,7 @@ function ArchivedSection() {
   const online = useOnline();
   const commitmentsQ = useTable("commitments");
   const all = commitmentsQ.data ?? [];
-  const archived = all.filter((c) => c.archived && c.type !== "list").sort((a, b) => b.updated_at - a.updated_at);
+  const archived = all.filter((c) => c.archived).sort((a, b) => b.updated_at - a.updated_at);
   const nextOrder = () => Math.max(-1, ...all.filter((c) => !c.archived).map((c) => c.sort_order)) + 1;
 
   return (
@@ -269,7 +269,7 @@ function ArchivedSection() {
             <li key={c.id} className="flex min-h-16 items-center gap-3">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body-l">{c.name}</span>
-                <span className="block text-body text-muted">{c.type === "workout" ? "Workouts" : c.type === "collection" ? "Collection" : "Todos"}</span>
+                <span className="block text-body text-muted">{c.type === "workout" ? "Workouts" : c.type === "collection" ? "Collection" : c.type === "list" ? "List" : "Todos"}</span>
               </span>
               <Button variant="text" className="-mr-3" disabled={!online} title={online ? undefined : OFFLINE_REASON}
                 onClick={() => restoreCommitment(qc, c.id, nextOrder()).catch(() => toast({ message: "Couldn't save. Check your connection." }))}>

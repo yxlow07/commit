@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,7 +14,7 @@ import type { Commitment } from "@/lib/domain/types";
 import { usePageTitle } from "@/components/AppShell";
 import { CommitmentDialog } from "@/components/CommitmentDialog";
 import { OFFLINE_REASON, useOnline } from "@/components/Online";
-import { useCommitments } from "@/components/Nav";
+import { commitmentHref, useCommitments } from "@/components/Nav";
 import { SortableList } from "@/components/Sortable";
 import { useToast } from "@/components/Toast";
 import { InlineAdd, TodoRow, TodoSection, tint, useTicks, useUntickDone, type RowData } from "@/components/Todos";
@@ -28,9 +28,13 @@ export default function CommitmentPage() {
   const commitments = useCommitments();
   const commitment = commitmentsQ.data?.find((c) => c.id === id);
   const [editing, setEditing] = useState(false);
+  const router = useRouter();
   usePageTitle(commitment?.name ?? "");
+  // A collection or list linked here (an old link, a shortcut) opens its own page.
+  const elsewhere = commitment && (commitment.type === "collection" || commitment.type === "list") ? commitmentHref(commitment) : null;
+  useEffect(() => { if (elsewhere) router.replace(elsewhere); }, [elsewhere, router]);
 
-  if (commitmentsQ.isPending) return <Loading />;
+  if (commitmentsQ.isPending || elsewhere) return <Loading />;
   if (!commitment) {
     return <EmptyText>This commitment doesn&apos;t exist any more. <Link href="/" className="font-bold underline-offset-2 hover:underline">Back to Commitments</Link></EmptyText>;
   }

@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Commitment, CommitmentType } from "@/lib/domain/types";
 import { PALETTE, cssColor } from "@/lib/domain/format";
-import { createCommitment, updateCommitment } from "@/lib/data/mutations";
+import { createCommitment, onWidgetByDefault, updateCommitment } from "@/lib/data/mutations";
+import { commitmentHref } from "./Nav";
 import { useOnline, OFFLINE_REASON } from "./Online";
 import { useToast } from "./Toast";
 import { Button, Dialog, ErrorText, Field, FieldGroup, IconTile, Icons, Segmented, Switch, TextField, useAction } from "./ui";
@@ -15,8 +16,8 @@ export function CommitmentDialog({
   open, onClose, commitment, type = "standard", nextSortOrder,
 }: { open: boolean; onClose: () => void; commitment: Commitment | null; type?: CommitmentType; nextSortOrder: number }) {
   const title = commitment
-    ? (commitment.type === "workout" ? "Edit workout" : commitment.type === "collection" ? "Edit collection" : "Edit commitment")
-    : type === "workout" ? "New workout commitment" : type === "collection" ? "New collection" : "New commitment";
+    ? (commitment.type === "workout" ? "Edit workout" : commitment.type === "collection" ? "Edit collection" : commitment.type === "list" ? "Edit list" : "Edit commitment")
+    : type === "workout" ? "New workout commitment" : type === "collection" ? "New collection" : type === "list" ? "New list" : "New commitment";
   return (
     <Dialog open={open} onClose={onClose} title={title}>
       {open && <Form commitment={commitment} initialType={type} nextSortOrder={nextSortOrder} onDone={onClose} />}
@@ -32,7 +33,9 @@ function Form({ commitment, initialType, nextSortOrder, onDone }: { commitment: 
   const [name, setName] = useState(commitment?.name ?? "");
   const [color, setColor] = useState(commitment?.color ?? PALETTE[0]);
   const [type, setType] = useState<CommitmentType>(commitment?.type ?? initialType);
-  const [showInWidget, setShowInWidget] = useState(commitment ? commitment.show_in_widget === 1 : true);
+  // Until switched by hand, a new commitment follows its type's default.
+  const [widgetChoice, setWidgetChoice] = useState<boolean | null>(commitment ? commitment.show_in_widget === 1 : null);
+  const showInWidget = widgetChoice ?? onWidgetByDefault(type);
   const action = useAction();
 
   async function save() {
@@ -41,12 +44,12 @@ function Form({ commitment, initialType, nextSortOrder, onDone }: { commitment: 
       if (commitment) {
         await updateCommitment(qc, commitment.id, { name: name.trim(), color, show_in_widget: showInWidget ? 1 : 0 });
       } else {
-        createdId = (await createCommitment(qc, name, type, color, nextSortOrder)).id;
+        createdId = (await createCommitment(qc, name, type, color, nextSortOrder, showInWidget)).id;
       }
     });
     if (!ok) return;
     onDone();
-    if (createdId) router.push(type === "collection" ? `/collection?id=${createdId}` : `/c?id=${createdId}`);
+    if (createdId) router.push(commitmentHref({ id: createdId, type }));
   }
 
   async function archive() {
@@ -61,11 +64,11 @@ function Form({ commitment, initialType, nextSortOrder, onDone }: { commitment: 
     <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); save(); }}
       onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); } }}>
       <Field label="Name" htmlFor="commitment-name">
-        <TextField id="commitment-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={type === "workout" ? "Gym, Running…" : type === "collection" ? "Stamps, Vinyl, Cards…" : "Study, Work, Home…"} />
+        <TextField id="commitment-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={type === "workout" ? "Gym, Running…" : type === "collection" ? "Stamps, Vinyl, Cards…" : type === "list" ? "Places, Shopping, Books…" : "Study, Work, Home…"} />
       </Field>
       {!commitment && (
         <FieldGroup label="Type">
-          <Segmented label="Type" value={type} onChange={setType} items={[{ id: "standard", label: "Todos" }, { id: "workout", label: "Workouts" }, { id: "collection", label: "Collection" }]} />
+          <Segmented label="Type" value={type} onChange={setType} items={[{ id: "standard", label: "Todos" }, { id: "workout", label: "Workouts" }, { id: "collection", label: "Collection" }, { id: "list", label: "List" }]} />
         </FieldGroup>
       )}
       <FieldGroup label="Colour">
@@ -85,19 +88,17 @@ function Form({ commitment, initialType, nextSortOrder, onDone }: { commitment: 
           ))}
         </div>
       </FieldGroup>
-      {commitment && commitment.type === "standard" && (
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-body">Show on the widget</span>
-          <Switch label="Show on the widget" checked={showInWidget} onChange={setShowInWidget} />
-        </div>
-      )}
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-body">Show on the widget</span>
+        <Switch label="Show on the widget" checked={showInWidget} onChange={setWidgetChoice} />
+      </div>
       <ErrorText error={action.error} />
       <div className="flex items-center gap-2">
         {commitment && <IconTile label={`Archive ${commitment.name}`} disabled={!online || action.busy} onClick={archive}>{Icons.archive}</IconTile>}
         <span className="flex-1" />
         <Button variant="quiet" onClick={onDone}>Cancel</Button>
         <Button variant="primary" type="submit" title={online ? undefined : OFFLINE_REASON} disabled={!name.trim() || action.busy || !online}>
-          {commitment ? "Save" : type === "workout" ? "Add workout" : type === "collection" ? "Add collection" : "Add commitment"}
+          {commitment ? "Save" : type === "workout" ? "Add workout" : type === "collection" ? "Add collection" : type === "list" ? "Add list" : "Add commitment"}
         </Button>
       </div>
     </form>

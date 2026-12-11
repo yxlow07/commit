@@ -16,11 +16,16 @@ export const PAGES = [
   { href: "/settings", label: "Settings" },
 ] as const;
 
-/** Live commitments in their saved order (lists are phone-only for now). */
+/** Where a commitment's page is: todos and workouts at /c, collections and lists on their own pages. */
+export function commitmentHref(c: Pick<Commitment, "id" | "type">): string {
+  return c.type === "collection" ? `/collection?id=${c.id}` : c.type === "list" ? `/list?id=${c.id}` : `/c?id=${c.id}`;
+}
+
+/** Live commitments in their saved order. */
 export function useCommitments(): Commitment[] {
   const q = useTable("commitments");
   return useMemo(
-    () => (q.data ?? []).filter((c) => !c.archived && c.type !== "list").sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
+    () => (q.data ?? []).filter((c) => !c.archived).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
     [q.data],
   );
 }
@@ -41,7 +46,7 @@ export function nextPlanned(routines: Routine[], now: number): string {
 export function usePageActive() {
   const path = usePathname();
   return (href: string) =>
-    href === "/" ? path === "/" || path.startsWith("/c") || path.startsWith("/routine")
+    href === "/" ? path === "/" || path.startsWith("/c") || path.startsWith("/list") || path.startsWith("/routine")
       : href === "/history" ? path.startsWith("/history") || path.startsWith("/session")
         : path.startsWith(href);
 }

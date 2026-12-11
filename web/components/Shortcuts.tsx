@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCommitments } from "./Nav";
+import { commitmentHref, useCommitments } from "./Nav";
 import { usePanel } from "./EditPanel";
 import { ADD_EVENT } from "./Todos";
 import { Button, Dialog } from "./ui";
@@ -33,7 +33,7 @@ export function Shortcuts() {
   const pathname = usePathname();
   const params = useSearchParams();
   const commitments = useCommitments();
-  const currentId = pathname.startsWith("/c") ? params.get("id") : null;
+  const currentId = pathname.startsWith("/c") || pathname.startsWith("/list") ? params.get("id") : null;
   const [help, setHelp] = useState(false);
   const goPending = useRef(0);
 
@@ -59,7 +59,7 @@ export function Shortcuts() {
         const i = commitments.findIndex((c) => c.id === currentId);
         const next = commitments[i < 0 ? 0 : (i + (k === "]" ? 1 : -1) + commitments.length) % commitments.length];
         e.preventDefault();
-        router.push(`/c?id=${next.id}`);
+        router.push(commitmentHref(next));
       } else if ((k === "ArrowDown" || k === "j") && !document.activeElement?.closest("[data-todo-row], [role=tablist], [role=grid], [role=radiogroup]")) {
         const first = document.querySelector<HTMLElement>("[data-todo-row]");
         if (first && (document.activeElement === document.body || document.activeElement == null)) { e.preventDefault(); first.focus(); }

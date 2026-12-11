@@ -30,6 +30,18 @@ function seed(): { [T in TableName]: Row[] } {
     { id: "c-home", name: "Home", type: "standard", color: argb(0x2f9e72), sort_order: 2, show_in_widget: 1, archived: 0 },
     { id: "c-gym", name: "Gym", type: "workout", color: argb(0xd2622f), sort_order: 3, show_in_widget: 1, archived: 0 },
     { id: "c-monster", name: "Monster cans", type: "collection", color: argb(0x3fa34d), sort_order: 4, show_in_widget: 0, archived: 0 },
+    { id: "c-places", name: "Places", type: "list", color: argb(0xc2477a), sort_order: 5, show_in_widget: 1, archived: 0 },
+  ];
+  const entry = (id: string, title: string, sort_order: number, extra: Partial<Tables["list_items"]> = {}) => ({
+    id, commitment_id: "c-places", title, description: null, done_at: null, sort_order,
+    location_name: null, location_address: null, location_lat: null, location_lng: null, ...extra,
+  });
+  const listItems = [
+    entry("l1", "Ramen at Ichiran", 0, { location_name: "Ichiran Shibuya", location_address: "Udagawacho, Shibuya, Tokyo, Japan", location_lat: 35.6614, location_lng: 139.6993, description: "Go **before 11** to skip the queue." }),
+    entry("l2", "Picnic by the lake", 1, { location_name: "Picnic spot", location_address: "\u2063Lake Gardens, Kuala Lumpur, Malaysia", location_lat: 3.1424, location_lng: 101.6847 }),
+    entry("l3", "Climbing gym day pass", 2),
+    entry("l4", "Night market", 3, { location_name: "Jalan Alor", location_address: "Bukit Bintang, Kuala Lumpur, Malaysia", location_lat: 3.1456, location_lng: 101.7088 }),
+    entry("l5", "Botanic gardens", 4, { done_at: at(-4, 15), location_name: "Singapore Botanic Gardens", location_address: "Cluny Road, Singapore", location_lat: 1.3138, location_lng: 103.8159 }),
   ];
   const lines: [string, string[]][] = [
     ["Original", ["Original", "Zero Sugar", "Khaos", "Assault", "M-80"]],
@@ -100,7 +112,7 @@ function seed(): { [T in TableName]: Row[] } {
   return {
     commitments: add(commitments), todos: add(todos), completions: add(completions), routines: add(routines),
     exercises: add(exercises), workout_sessions: add(sessions), workout_sets: add(sets),
-    collection_groups: add(groups), collection_items: add(items), settings: add(settings), themes: [],
+    collection_groups: add(groups), collection_items: add(items), list_items: add(listItems), settings: add(settings), themes: [],
   };
 }
 
