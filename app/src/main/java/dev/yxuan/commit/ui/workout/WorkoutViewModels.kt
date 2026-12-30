@@ -110,6 +110,7 @@ class RoutineEditorViewModel(
 class LiveWorkoutViewModel(private val workouts: WorkoutRepository) : ViewModel() {
     val live: StateFlow<LiveWorkout?> = state(workouts.observeLive(), null)
 
+    fun begin() = launch { workouts.begin() }
     fun primary() = launch { workouts.primary() }
     fun skip() = launch { workouts.skip() }
     fun choose(exerciseIndex: Int) = launch { workouts.choose(exerciseIndex) }

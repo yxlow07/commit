@@ -20,6 +20,13 @@ class StartWorkoutAction : ActionCallback {
     }
 }
 
+/** "Start workout" on the Get ready panel: the first set begins. */
+class BeginWorkoutAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        context.appContainer.workoutRepository.begin()
+    }
+}
+
 /** "Done set", or "Start" for a timed exercise. */
 class DoneSetAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {

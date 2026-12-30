@@ -43,6 +43,10 @@ object WorkoutNotification {
             .setColorized(true)
 
         when (s.phase) {
+            // Tapping the notification opens the Get ready screen, where "Start workout" is.
+            WorkoutPhase.PREPARE -> builder
+                .setContentTitle(live.routine.name)
+                .setContentText("Get ready" + (live.firstUp?.let { ", first up $it" } ?: ""))
             WorkoutPhase.READY -> builder
                 .setContentTitle(ex?.name ?: live.routine.name)
                 .setContentText(WorkoutFormat.setLine(live))
@@ -76,6 +80,7 @@ object WorkoutNotification {
     fun alert(context: Context, live: LiveWorkout) {
         val s = live.state
         val text = when (s.phase) {
+            WorkoutPhase.PREPARE -> "Get ready"
             WorkoutPhase.READY -> "Go: ${live.exercise?.name}, set ${s.setNo}"
             WorkoutPhase.WORK -> "Go: ${live.exercise?.name}, ${live.exercise?.durationSeconds} s"
             WorkoutPhase.REST -> if (live.restOver(System.currentTimeMillis())) "Rest over. " + (WorkoutFormat.nextLine(live) ?: "")

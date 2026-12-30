@@ -28,6 +28,9 @@ data class LiveWorkout(
 ) {
     val exercise: ExerciseEntity? get() = exercises.getOrNull(state.exerciseIndex)
     val isTimed: Boolean get() = (exercise?.durationSeconds ?: 0) > 0
+
+    /** Get ready's "first up X": the first exercise, but only when the routine has more than one. */
+    val firstUp: String? get() = exercise?.takeIf { exercises.size > 1 }?.name
     val volume: Double get() = WorkoutEngine.volume(sets.map { it.reps to it.weight })
 
     /** Sets actually done (skipped ones left out), for "4 sets done" and summaries. */
@@ -121,12 +124,15 @@ class WorkoutRepository(
             val now = clock.millis()
             val sessionId = UUID.randomUUID().toString()
             sessions.upsert(WorkoutSessionEntity(id = sessionId, updatedAt = now, dirty = true, routineId = routineId, startedAt = now))
-            val state = WorkoutEngine(exercises, routine.restBetweenExercisesS).start(sessionId, routineId, now)
+            val state = WorkoutEngine(exercises, routine.restBetweenExercisesS).prepare(sessionId, routineId, now)
             active.upsert(state)
             LiveWorkout(state, routine, exercises, emptyList(), now)
         } ?: return
         publish(live)
     }
+
+    /** "Start workout" on the Get ready screen: the first set begins and the session's clock starts. */
+    suspend fun begin() = mutate { engine, s, now -> Step(engine.begin(s, now)) }
 
     suspend fun primary() = mutate { engine, s, now -> engine.primary(s, now) }
     suspend fun skip() = mutate { engine, s, now -> engine.skip(s, now) }
@@ -194,6 +200,12 @@ class WorkoutRepository(
             val resolved = engine.resolve(state, now)
             val changed = change(engine, resolved.state, now)
             writeSets(state.sessionId, Step(changed.state, resolved.logged + changed.logged))
+            if (state.phase == WorkoutPhase.PREPARE && changed.state.phase != WorkoutPhase.PREPARE) {
+                // Time spent getting ready isn't part of the workout.
+                sessions.getById(state.sessionId)?.let {
+                    sessions.upsert(it.copy(startedAt = now, updatedAt = now, dirty = true))
+                }
+            }
             if (changed.state.phase == WorkoutPhase.COMPLETE && state.phase != WorkoutPhase.COMPLETE) {
                 sessions.getById(state.sessionId)?.let {
                     sessions.upsert(it.copy(endedAt = changed.state.phaseStartedAt, updatedAt = now, dirty = true))

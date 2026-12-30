@@ -5,6 +5,7 @@ import dev.yxuan.commit.data.db.entity.ActiveWorkoutEntity
 import dev.yxuan.commit.data.db.entity.RoutineEntity
 import dev.yxuan.commit.data.db.entity.ExerciseEntity
 import dev.yxuan.commit.data.db.entity.WorkoutPhase.COMPLETE
+import dev.yxuan.commit.data.db.entity.WorkoutPhase.PREPARE
 import dev.yxuan.commit.data.db.entity.WorkoutPhase.READY
 import dev.yxuan.commit.data.db.entity.WorkoutPhase.REST
 import dev.yxuan.commit.data.db.entity.WorkoutPhase.WORK
@@ -35,6 +36,24 @@ class WorkoutEngineTest {
         assertEquals(8, st.reps)
         assertEquals(60.0, st.weight, 0.0)
         assertNull(st.phaseEndsAt)
+    }
+
+    @Test
+    fun prepareWaitsForBeginAndThenStartsTheFirstSet() {
+        val st = engine.prepare("session", "r", t0)
+        assertEquals(PREPARE, st.phase)
+        assertEquals(8, st.reps) // the first set is already set up
+        // Nothing but "Start workout" does anything on the Get ready screen.
+        assertEquals(st, engine.primary(st, s(5)).state)
+        assertEquals(st, engine.skipSet(st, s(5)).state)
+        assertEquals(st, engine.endExercise(st, s(5)).state)
+        assertEquals(st, engine.choose(st, 1, s(5)).state)
+        assertEquals(st, engine.resolve(st, s(500)).state)
+        val begun = engine.begin(st, s(30))
+        assertEquals(READY, begun.phase)
+        assertEquals(s(30), begun.phaseStartedAt) // the set's clock starts now, not when Start was tapped
+        assertNull(begun.phaseEndsAt)
+        assertEquals(begun, engine.begin(begun, s(40))) // beginning twice changes nothing
     }
 
     @Test

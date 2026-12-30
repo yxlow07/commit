@@ -98,6 +98,7 @@ private fun barLine(l: LiveWorkout): BarLine {
     val ex = l.exercise
     return when (s.phase) {
         WorkoutPhase.COMPLETE -> BarLine("Workout done")
+        WorkoutPhase.PREPARE -> BarLine("Get ready")
         WorkoutPhase.READY -> BarLine(if (ex != null) "${ex.name}, ${WorkoutFormat.setOf(s.setNo, ex.sets).lowercase()}" else "")
         WorkoutPhase.WORK -> BarLine("${ex?.name ?: "Hold"} ${WorkoutFormat.countdown((s.phaseEndsAt ?: now) - now)}")
         WorkoutPhase.REST -> {

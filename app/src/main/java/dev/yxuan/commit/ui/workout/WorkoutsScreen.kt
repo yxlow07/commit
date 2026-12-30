@@ -130,6 +130,7 @@ fun LazyListScope.workoutInProgress(w: WorkoutSections, onOpenLive: () -> Unit) 
             val ex = l.exercise
             val detail = when {
                 l.state.phase == WorkoutPhase.COMPLETE -> "Workout done"
+                l.state.phase == WorkoutPhase.PREPARE -> "Get ready"
                 ex != null -> "${ex.name}, ${dev.yxuan.commit.ui.format.WorkoutFormat.setOf(l.state.setNo, ex.sets).lowercase()}"
                 else -> ""
             }

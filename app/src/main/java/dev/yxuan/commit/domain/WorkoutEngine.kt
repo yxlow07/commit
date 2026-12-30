@@ -4,6 +4,7 @@ import dev.yxuan.commit.data.db.entity.ActiveWorkoutEntity
 import dev.yxuan.commit.data.db.entity.ExerciseEntity
 import dev.yxuan.commit.data.db.entity.WorkoutPhase
 import dev.yxuan.commit.data.db.entity.WorkoutPhase.COMPLETE
+import dev.yxuan.commit.data.db.entity.WorkoutPhase.PREPARE
 import dev.yxuan.commit.data.db.entity.WorkoutPhase.READY
 import dev.yxuan.commit.data.db.entity.WorkoutPhase.REST
 import dev.yxuan.commit.data.db.entity.WorkoutPhase.WORK
@@ -55,6 +56,17 @@ class WorkoutEngine(
         // First set waits for the user even when timed, so a plank doesn't start on "Start workout".
         return enterSet(base, 0, 1, now, autoStartTimed = false, carry = false)
     }
+
+    /**
+     * What tapping Start on a routine begins: the "Get ready" screen. It holds the first set as
+     * [start] would set it up, so [begin] only has to start the clock.
+     */
+    fun prepare(sessionId: String, routineId: String, now: Long): ActiveWorkoutEntity =
+        start(sessionId, routineId, now).let { if (it.phase == COMPLETE) it else it.copy(phase = PREPARE) }
+
+    /** "Start workout" on the Get ready screen: the first set is ready, and its timer starts now. */
+    fun begin(state: ActiveWorkoutEntity, now: Long): ActiveWorkoutEntity =
+        if (state.phase == PREPARE) state.copy(phase = READY, phaseStartedAt = now, phaseEndsAt = null) else state
 
     fun exercise(state: ActiveWorkoutEntity): ExerciseEntity? = exercises.getOrNull(state.exerciseIndex)
 

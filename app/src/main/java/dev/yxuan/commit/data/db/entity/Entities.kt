@@ -213,8 +213,11 @@ data class SettingsEntity(
     @ColumnInfo(name = "active_theme_id") val activeThemeId: String? = null,
 )
 
-/** Live workout step (F5.2). See `domain/WorkoutEngine.kt`. */
-enum class WorkoutPhase { READY, WORK, REST, COMPLETE }
+/**
+ * Live workout step (F5.2). See `domain/WorkoutEngine.kt`. PREPARE is the "Get ready" screen between
+ * tapping Start on a routine and the first set: nothing is logged or timed until "Start workout".
+ */
+enum class WorkoutPhase { PREPARE, READY, WORK, REST, COMPLETE }
 
 /**
  * Phone-only, not synced: the running workout (PRD "Phone only"). At most one row (id = 0).

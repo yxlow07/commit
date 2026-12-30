@@ -56,7 +56,10 @@ fun LiveWorkoutScreen(
     val live by viewModel.live.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         PushedTopBar(onBack = onBack) {
-            if (live != null && live?.state?.phase != WorkoutPhase.COMPLETE) TextAction("End workout", onClick = viewModel::end, muted = true)
+            val phase = live?.state?.phase
+            if (phase != null && phase != WorkoutPhase.COMPLETE) {
+                TextAction(if (phase == WorkoutPhase.PREPARE) "Cancel" else "End workout", onClick = viewModel::end, muted = true)
+            }
         }
         val l = live
         Column(
@@ -85,6 +88,10 @@ private fun LiveContent(live: LiveWorkout, vm: LiveWorkoutViewModel, onFinished:
         live.exercise?.takeIf { live.canExtraSet }?.let { last ->
             SecondaryButton("One more set of ${last.name}", onClick = vm::extraSet, modifier = Modifier.fillMaxWidth())
         }
+        return
+    }
+    if (s.phase == WorkoutPhase.PREPARE) {
+        GetReady(live, onStart = vm::begin)
         return
     }
     val ex = live.exercise ?: return
@@ -152,7 +159,7 @@ private fun LiveContent(live: LiveWorkout, vm: LiveWorkoutViewModel, onFinished:
                 }
             }
         }
-        WorkoutPhase.COMPLETE -> Unit
+        WorkoutPhase.COMPLETE, WorkoutPhase.PREPARE -> Unit
     }
     if (live.doneSets.isNotEmpty()) {
         Text(
@@ -163,6 +170,37 @@ private fun LiveContent(live: LiveWorkout, vm: LiveWorkoutViewModel, onFinished:
         )
     }
     if (live.exercises.size > 1) ExerciseChooser(live, onChoose = vm::choose)
+}
+
+/**
+ * The screen before the first set: what's coming, and a button to begin. Nothing runs until
+ * "Start workout", so there is no time pressure while setting up (water, music, space, bench).
+ */
+@Composable
+private fun GetReady(live: LiveWorkout, onStart: () -> Unit) {
+    val c = Commit.colors
+    val t = Commit.type
+    // As big as the set timer, in the same place and centred like it (the 96 sp rest countdown would wrap).
+    Text("Get ready", style = t.displayL, color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    Text(
+        live.routine.name + (live.firstUp?.let { ", first up $it" } ?: ""),
+        style = t.bodyL, color = c.textStrong, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(Space.s))
+    PrimaryButton("Start workout", onClick = onStart, modifier = Modifier.fillMaxWidth())
+    Column(Modifier.fillMaxWidth().padding(top = Space.l)) {
+        SectionHeading("Exercises")
+        live.exercises.forEach { ex ->
+            val plan = if (ex.durationSeconds != null && ex.durationSeconds > 0) "${ex.sets} × ${ex.durationSeconds} s" else "${ex.sets} × ${ex.reps}"
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(ex.name, style = t.body, color = c.ink, modifier = Modifier.weight(1f))
+                Text(plan, style = t.meta.tnum(), color = c.muted)
+            }
+        }
+    }
 }
 
 /** Under "Done set": pass this set over, or drop the rest of the exercise and move on. */

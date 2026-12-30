@@ -76,10 +76,16 @@ class WorkoutTest {
         routines.saveExercise(push, null, ExerciseInput("Bench", sets = 2, reps = 8, weight = 60.0, restSeconds = 60, durationSeconds = null))
         routines.saveExercise(push, null, ExerciseInput("Plank", sets = 1, reps = 0, weight = 0.0, restSeconds = 30, durationSeconds = 40))
 
-        val start = clock.now
         workouts.start(push)
         var live = workouts.getLive()!!
         assertEquals("Bench", live.exercise?.name)
+        assertEquals(WorkoutPhase.PREPARE, live.state.phase) // Get ready: nothing runs yet
+
+        // Getting ready takes a while; the session's clock only starts with "Start workout".
+        clock.now += 45_000
+        val start = clock.now
+        workouts.begin()
+        live = workouts.getLive()!!
         assertEquals(WorkoutPhase.READY, live.state.phase)
 
         workouts.stepWeight(+1) // 62.5 kg

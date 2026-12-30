@@ -124,6 +124,10 @@ private fun Live(live: LiveWorkout) {
     val c = LocalWidgetColors.current
     val s = live.state
     val compact = LocalSize.current.height < COMPACT_WORKOUT_HEIGHT
+    if (s.phase == WorkoutPhase.PREPARE) {
+        GetReady(live, compact)
+        return
+    }
     if (compact && s.phase != WorkoutPhase.COMPLETE) {
         CompactLive(live)
         return
@@ -212,7 +216,36 @@ private fun Live(live: LiveWorkout) {
                     }
                 }
             }
-            WorkoutPhase.COMPLETE -> Unit
+            WorkoutPhase.COMPLETE, WorkoutPhase.PREPARE -> Unit
+        }
+    }
+}
+
+/** Before the first set: the routine, what comes first, and one button to begin (and a way to back out). */
+@Composable
+private fun GetReady(live: LiveWorkout, compact: Boolean) {
+    val c = LocalWidgetColors.current
+    val buttonHeight = if (compact) COMPACT_BUTTON_HEIGHT else 48.dp
+    Column(GlanceModifier.fillMaxSize().padding(end = 10.dp)) {
+        Spacer(GlanceModifier.defaultWeight())
+        // As big as the widget's timers (56 sp headline, 44 sp on the short widget), in their place.
+        Text(
+            "Get ready", maxLines = 1,
+            style = TextStyle(color = c.ink, fontSize = if (compact) 44.sp else 56.sp, fontFamily = WidgetLight, textAlign = TextAlign.Center),
+            modifier = GlanceModifier.fillMaxWidth(),
+        )
+        Text(
+            live.routine.name + (live.firstUp?.let { ", first up $it" } ?: ""),
+            maxLines = 1,
+            style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center),
+            modifier = GlanceModifier.fillMaxWidth(),
+        )
+        Spacer(GlanceModifier.defaultWeight())
+        // Same pairing as "Skip set" and "Done set".
+        Row(GlanceModifier.fillMaxWidth()) {
+            WidgetButton("Cancel", actionRunCallback<EndWorkoutAction>(), primary = false, stretch = false, height = buttonHeight)
+            Spacer(GlanceModifier.width(8.dp))
+            WidgetButton("Start workout", actionRunCallback<BeginWorkoutAction>(), primary = true, stretch = true, modifier = GlanceModifier.defaultWeight(), height = buttonHeight)
         }
     }
 }
@@ -281,7 +314,7 @@ private fun CompactLive(live: LiveWorkout) {
                     }
                 }
             }
-            WorkoutPhase.COMPLETE -> Unit
+            WorkoutPhase.COMPLETE, WorkoutPhase.PREPARE -> Unit
         }
     }
 }
