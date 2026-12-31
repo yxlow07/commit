@@ -232,3 +232,34 @@ writeFileSync(new URL('start_p.png', uiDir), pillImage([0xcf, 0xcf, 0xd4], [0, 0
 writeFileSync(new URL('untick.png', uiDir), pillImage([0x3a, 0x3a, 0x40], [0xff, 0xff, 0xff], [back, head]))
 writeFileSync(new URL('untick_p.png', uiDir), pillImage([0x55, 0x55, 0x5c], [0xff, 0xff, 0xff], [back, head]))
 console.log('wrote list row images to', uiDir.pathname)
+
+// --- the same icons for the phone app ----------------------------------------------------------
+// White glyph on a transparent background (alpha = coverage), so the phone can tint it like any icon.
+// Written to the app's drawable-nodpi folder as routine_icon_<key>.png; ui/workout/RoutineIcons.kt lists them.
+const APP_SIZE = 144 // 24 dp at 6x, far more than any phone needs
+const APP_GLYPH = 0.84 // how much of the image the 0..100 box covers, so the glyph has the margin a Material icon has
+function renderMask(shapes, size) {
+  const stride = size * 4 + 1
+  const raw = Buffer.alloc(size * stride)
+  const scale = (size * APP_GLYPH) / 100
+  const offset = (size - 100 * scale) / 2
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let glyph = 0
+      for (let sy = 0; sy < SS; sy++) {
+        for (let sx = 0; sx < SS; sx++) {
+          const gx = (x + (sx + 0.5) / SS - offset) / scale, gy = (y + (sy + 0.5) / SS - offset) / scale
+          if (shapes.some((s) => s(gx, gy))) glyph++
+        }
+      }
+      const o = y * stride + 1 + x * 4
+      raw[o] = raw[o + 1] = raw[o + 2] = 255
+      raw[o + 3] = Math.round((255 * glyph) / (SS * SS))
+    }
+  }
+  return png(size, raw)
+}
+const appDir = new URL('../../app/src/main/res/drawable-nodpi/', import.meta.url)
+mkdirSync(appDir, { recursive: true })
+for (const [key, shapes] of Object.entries(ICONS)) writeFileSync(new URL('routine_icon_' + key + '.png', appDir), renderMask(shapes, APP_SIZE))
+console.log('wrote', Object.keys(ICONS).length, 'phone icons to', appDir.pathname)

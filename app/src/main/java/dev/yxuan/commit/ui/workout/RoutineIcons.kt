@@ -9,63 +9,48 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsBike
-import androidx.compose.material.icons.automirrored.filled.DirectionsRun
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Pool
-import androidx.compose.material.icons.filled.SelfImprovement
-import androidx.compose.material.icons.filled.SportsMma
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Terrain
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.yxuan.commit.R
 import dev.yxuan.commit.ui.components.FieldLabel
 import dev.yxuan.commit.ui.theme.Commit
 
 /**
- * The icons a routine can have. The key is what is stored (and synced, in `routines.icon`); the Amazfit
- * watch app draws the same keys itself (`watch/tools/make-icons.mjs`), so keep the two lists in step.
+ * The icons a routine can have. The key is what is stored (and synced, in `routines.icon`). The pictures are the
+ * ones the Amazfit watch app draws: `watch/tools/make-icons.mjs` renders one set of shapes for both, into the watch
+ * tiles and into `res/drawable-nodpi/routine_icon_<key>.png` here. Add an icon there, then add it to this list.
  */
 object RoutineIcons {
-    class Entry(val key: String, val label: String, val image: ImageVector)
+    class Entry(val key: String, val label: String, @DrawableRes val image: Int)
 
     val all: List<Entry> = listOf(
-        Entry("dumbbell", "Dumbbell", Icons.Filled.FitnessCenter),
-        Entry("push", "Push", Icons.Filled.ArrowUpward),
-        Entry("pull", "Pull", Icons.Filled.ArrowDownward),
-        Entry("legs", "Legs", Icons.AutoMirrored.Filled.DirectionsWalk),
-        Entry("core", "Core", Icons.Filled.GridView),
-        Entry("upper", "Upper body", Icons.Filled.Person),
-        Entry("run", "Running", Icons.AutoMirrored.Filled.DirectionsRun),
-        Entry("bike", "Cycling", Icons.AutoMirrored.Filled.DirectionsBike),
-        Entry("swim", "Swimming", Icons.Filled.Pool),
-        Entry("stretch", "Stretching", Icons.Filled.SelfImprovement),
-        Entry("boxing", "Boxing", Icons.Filled.SportsMma),
-        Entry("heart", "Cardio", Icons.Filled.Favorite),
-        Entry("bolt", "Intervals", Icons.Filled.Bolt),
-        Entry("mountain", "Hiking", Icons.Filled.Terrain),
-        Entry("flame", "Burn", Icons.Filled.LocalFireDepartment),
-        Entry("timer", "Timed", Icons.Filled.Timer),
-        Entry("star", "Star", Icons.Filled.Star),
+        Entry("dumbbell", "Dumbbell", R.drawable.routine_icon_dumbbell),
+        Entry("push", "Push", R.drawable.routine_icon_push),
+        Entry("pull", "Pull", R.drawable.routine_icon_pull),
+        Entry("legs", "Legs", R.drawable.routine_icon_legs),
+        Entry("core", "Core", R.drawable.routine_icon_core),
+        Entry("upper", "Upper body", R.drawable.routine_icon_upper),
+        Entry("run", "Running", R.drawable.routine_icon_run),
+        Entry("bike", "Cycling", R.drawable.routine_icon_bike),
+        Entry("swim", "Swimming", R.drawable.routine_icon_swim),
+        Entry("stretch", "Stretching", R.drawable.routine_icon_stretch),
+        Entry("boxing", "Boxing", R.drawable.routine_icon_boxing),
+        Entry("heart", "Cardio", R.drawable.routine_icon_heart),
+        Entry("bolt", "Intervals", R.drawable.routine_icon_bolt),
+        Entry("mountain", "Hiking", R.drawable.routine_icon_mountain),
+        Entry("flame", "Burn", R.drawable.routine_icon_flame),
+        Entry("timer", "Timed", R.drawable.routine_icon_timer),
+        Entry("star", "Star", R.drawable.routine_icon_star),
     )
 
     fun find(key: String): Entry? = all.firstOrNull { it.key == key }
@@ -93,7 +78,7 @@ fun RoutineIconPicker(selected: String, onChange: (String) -> Unit) {
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(entry.image, contentDescription = null, tint = if (on) c.onInk else c.ink, modifier = Modifier.size(24.dp))
+                    Icon(painterResource(entry.image), contentDescription = null, tint = if (on) c.onInk else c.ink, modifier = Modifier.size(24.dp))
                 }
             }
         }
