@@ -7,6 +7,7 @@ import androidx.sqlite.execSQL
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.yxuan.commit.data.db.AppDatabase
+import dev.yxuan.commit.data.db.MIGRATION_10_11
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,6 +52,24 @@ class MigrationTest {
                 assertTrue("$table has no dirty", v5.columns(table).contains("dirty"))
                 assertTrue("$table lost updated_at", v5.columns(table).contains("updated_at"))
             }
+        }
+    }
+
+    /** v10 → v11: a workout running during the update survives, now keyed by its session id and ready to sync. */
+    @Test
+    fun migrate10To11KeepsTheRunningWorkout() = runTest {
+        helper.createDatabase(10).use { v10 ->
+            v10.execSQL(
+                "INSERT INTO active_workout (id, session_id, routine_id, exercise_index, set_no, phase, phase_started_at, phase_ends_at, reps, weight) " +
+                    "VALUES (0, 's1', 'r1', 2, 3, 'rest', 1000, 61000, 8, 42.5)"
+            )
+        }
+        helper.runMigrationsAndValidate(11, listOf(MIGRATION_10_11)).use { v11 ->
+            assertEquals("s1|s1|r1|2|3|rest|61000|8|42.5|0|1", v11.single(
+                "SELECT id || '|' || session_id || '|' || routine_id || '|' || exercise_index || '|' || set_no || '|' || phase || '|' || " +
+                    "phase_ends_at || '|' || reps || '|' || weight || '|' || deleted || '|' || dirty FROM active_workout"
+            ))
+            assertTrue("updated_at is set so the row wins a sync", v11.single("SELECT updated_at FROM active_workout").toLong() > 0)
         }
     }
 

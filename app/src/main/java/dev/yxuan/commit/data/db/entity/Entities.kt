@@ -222,12 +222,14 @@ data class SettingsEntity(
 enum class WorkoutPhase { PREPARE, READY, WORK, REST, COMPLETE }
 
 /**
- * Phone-only, not synced: the running workout (PRD "Phone only"). At most one row (id = 0).
+ * The running workout. Synced (migration 0011), so the Amazfit watch app and the phone share one workout:
+ * the row's id is the session id, a finished or discarded workout is soft-deleted (`deleted`) so the other
+ * device learns it ended, and whichever device acted last wins (the server stamps `updated_at`).
  * Everything time-based is a timestamp, so the step is recalculated when drawn.
  */
 @Entity(tableName = "active_workout")
 data class ActiveWorkoutEntity(
-    @PrimaryKey val id: Int = 0,
+    @PrimaryKey val id: String,
     @ColumnInfo(name = "session_id") val sessionId: String,
     @ColumnInfo(name = "routine_id") val routineId: String,
     @ColumnInfo(name = "exercise_index") val exerciseIndex: Int,
@@ -240,4 +242,8 @@ data class ActiveWorkoutEntity(
     /** Reps and weight as edited on the widget for the current set. */
     val reps: Int,
     val weight: Double,
+    @ColumnInfo(name = "updated_at", defaultValue = "0") val updatedAt: Long = 0,
+    @ColumnInfo(defaultValue = "0") val deleted: Boolean = false,
+    /** Phone-only: changed locally and not pushed yet. */
+    @ColumnInfo(defaultValue = "1") val dirty: Boolean = true,
 )

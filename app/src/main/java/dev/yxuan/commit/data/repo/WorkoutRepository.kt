@@ -90,6 +90,8 @@ class WorkoutRepository(
     private val db: AppDatabase,
     private val clock: Clock,
     private val effects: WorkoutEffects,
+    /** Called after every change to the running workout, so it is pushed to the server (and the watch) soon. */
+    private val onLocalChange: () -> Unit = {},
 ) {
     private val active = db.activeWorkoutDao()
     private val sessions = db.workoutSessionDao()
@@ -125,10 +127,12 @@ class WorkoutRepository(
             val sessionId = UUID.randomUUID().toString()
             sessions.upsert(WorkoutSessionEntity(id = sessionId, updatedAt = now, dirty = true, routineId = routineId, startedAt = now))
             val state = WorkoutEngine(exercises, routine.restBetweenExercisesS).prepare(sessionId, routineId, now)
-            active.upsert(state)
+            active.prune(now - 7 * 24 * 3_600_000L)
+            active.upsert(state.copy(updatedAt = now, dirty = true))
             LiveWorkout(state, routine, exercises, emptyList(), now)
         } ?: return
         publish(live)
+        onLocalChange()
     }
 
     /** "Start workout" on the Get ready screen: the first set begins and the session's clock starts. */
@@ -182,10 +186,11 @@ class WorkoutRepository(
                     else session.copy(deleted = true, updatedAt = now, dirty = true)
                 )
             }
-            active.clear()
+            active.end(clock.millis())
         }
         effects.setTimer(null)
         effects.changed(null)
+        onLocalChange()
     }
 
     private suspend fun mutate(change: (WorkoutEngine, ActiveWorkoutEntity, Long) -> Step): LiveWorkout? {
@@ -216,10 +221,11 @@ class WorkoutRepository(
                     sessions.upsert(it.copy(endedAt = null, updatedAt = now, dirty = true))
                 }
             }
-            if (changed.state != state) active.upsert(changed.state)
+            if (changed.state != state) active.upsert(changed.state.copy(updatedAt = now, dirty = true))
             load(changed.state)
         } ?: return null
         publish(live)
+        onLocalChange()
         return live
     }
 
@@ -241,6 +247,20 @@ class WorkoutRepository(
         val routine = routines.getById(state.routineId) ?: return null
         val startedAt = sessions.getById(state.sessionId)?.startedAt ?: state.phaseStartedAt
         return LiveWorkout(state, routine, exercisesDao.getForRoutine(state.routineId), setsDao.getForSession(state.sessionId), startedAt)
+    }
+
+    /**
+     * A sync brought in changes: the watch may have moved the workout on (or ended it), so re-arm the timer and
+     * redraw the widget and notification from what is stored now.
+     */
+    suspend fun onRemoteChange() {
+        val live = getLive()
+        if (live == null) {
+            effects.setTimer(null)
+            effects.changed(null)
+        } else {
+            publish(live)
+        }
     }
 
     private suspend fun publish(live: LiveWorkout) {

@@ -50,11 +50,12 @@ class AppContainer(context: Context) {
     }
 
     /** Sync (M7). After downloads from the server: redraw and reschedule (PRD sync rule 7). */
-    val syncManager by lazy {
+    val syncManager: SyncManager by lazy {
         SyncManager(appContext, database, appScope, collectionPhotos) {
             widgetUpdater.refresh()
             alarmScheduler.rescheduleTodos()
             alarmScheduler.scheduleRecaps()
+            workoutRepository.onRemoteChange() // the watch may have moved the workout on
         }
     }
 
@@ -116,7 +117,7 @@ class AppContainer(context: Context) {
         override fun alert(live: LiveWorkout) = WorkoutNotification.alert(appContext, live)
     }
 
-    val workoutRepository by lazy { WorkoutRepository(database, clock, workoutEffects) }
+    val workoutRepository: WorkoutRepository by lazy { WorkoutRepository(database, clock, workoutEffects) { syncManager.requestSync() } }
 
     /** Workout timer alarm fired (or alarms are being restored): advance the live workout. */
     suspend fun onWorkoutTimer() = workoutRepository.onTimer()

@@ -188,18 +188,26 @@ interface WorkoutSetDao {
     suspend fun pruneForOldSessions(cutoff: Long): Int
 }
 
-/** Phone-only live workout row (id = 0). */
+/**
+ * The running workout, shared with the watch: one live row (the newest not ended), older ones kept only
+ * until their "ended" has reached the server.
+ */
 @Dao
 interface ActiveWorkoutDao {
-    @Query("SELECT * FROM active_workout WHERE id = 0")
+    @Query("SELECT * FROM active_workout WHERE deleted = 0 ORDER BY updated_at DESC LIMIT 1")
     fun observe(): Flow<ActiveWorkoutEntity?>
 
-    @Query("SELECT * FROM active_workout WHERE id = 0")
+    @Query("SELECT * FROM active_workout WHERE deleted = 0 ORDER BY updated_at DESC LIMIT 1")
     suspend fun get(): ActiveWorkoutEntity?
 
     @Upsert
     suspend fun upsert(state: ActiveWorkoutEntity)
 
-    @Query("DELETE FROM active_workout")
-    suspend fun clear()
+    /** The workout is over: marked ended (not removed) so the watch sees it too. */
+    @Query("UPDATE active_workout SET deleted = 1, dirty = 1, updated_at = :now WHERE deleted = 0")
+    suspend fun end(now: Long)
+
+    /** Ended workouts that already reached the server are not needed any more. */
+    @Query("DELETE FROM active_workout WHERE deleted = 1 AND dirty = 0 AND updated_at < :before")
+    suspend fun prune(before: Long)
 }

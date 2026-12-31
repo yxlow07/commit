@@ -15,7 +15,7 @@ Files in this repo:
 | File | What it is |
 | --- | --- |
 | `supabase/migrations/0001_init.sql` | Postgres tables (mirror the phone's tables), row-level security, `user_id` and `updated_at` triggers |
-| `supabase/migrations/0002` to `0010` | Later changes, run in order after 0001 (web, recurrence, collections, lists). `0009_watch.sql` adds the watch code and the functions the Zepp OS watch app calls (see `docs/watch.md`). `0010` adds routine icons and the watch screens' data |
+| `supabase/migrations/0002` to `0011` | Later changes, run in order after 0001 (web, recurrence, collections, lists). `0009_watch.sql` adds the watch code and the functions the Zepp OS watch app calls (see `docs/watch.md`). `0010` adds routine icons, `0011` makes the running workout a synced table shared with the watch |
 | `supabase/functions/notify-sync/index.ts` | Edge Function that sends the FCM "sync" ping after web edits |
 
 ---

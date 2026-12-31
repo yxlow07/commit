@@ -10,6 +10,9 @@ import androidx.room3.DeleteColumn
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.room3.migration.AutoMigrationSpec
+import androidx.room3.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import dev.yxuan.commit.data.db.dao.ActiveWorkoutDao
@@ -53,7 +56,7 @@ import kotlinx.coroutines.Dispatchers
         CollectionItemEntity::class,
         ListItemEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // M4: phone-only active_workout table
@@ -92,6 +95,7 @@ abstract class AppDatabase : RoomDatabase() {
         fun build(context: Context, driver: SQLiteDriver = BundledSQLiteDriver()): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, FILE_NAME)
                 .setDriver(driver)
+                .addMigrations(MIGRATION_10_11)
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
     }
@@ -108,3 +112,26 @@ abstract class AppDatabase : RoomDatabase() {
 @DeleteColumn(tableName = "themes", columnName = "dirty")
 @DeleteColumn(tableName = "settings", columnName = "dirty")
 class DropDirtyColumns : AutoMigrationSpec
+
+/**
+ * v10 → v11: the running workout becomes a synced row (id = session id, with `updated_at`, `deleted`, `dirty`),
+ * shared with the watch. The table's key changes type, so it is rebuilt; a workout running during the update is kept.
+ */
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `active_workout_new` (`id` TEXT NOT NULL, `session_id` TEXT NOT NULL, `routine_id` TEXT NOT NULL, " +
+                "`exercise_index` INTEGER NOT NULL, `set_no` INTEGER NOT NULL, `phase` TEXT NOT NULL, `phase_started_at` INTEGER NOT NULL, " +
+                "`phase_ends_at` INTEGER, `reps` INTEGER NOT NULL, `weight` REAL NOT NULL, `updated_at` INTEGER NOT NULL DEFAULT 0, " +
+                "`deleted` INTEGER NOT NULL DEFAULT 0, `dirty` INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(`id`))",
+        )
+        connection.execSQL(
+            "INSERT INTO active_workout_new (id, session_id, routine_id, exercise_index, set_no, phase, phase_started_at, phase_ends_at, " +
+                "reps, weight, updated_at, deleted, dirty) " +
+                "SELECT session_id, session_id, routine_id, exercise_index, set_no, phase, phase_started_at, phase_ends_at, reps, weight, " +
+                "CAST(strftime('%s', 'now') AS INTEGER) * 1000, 0, 1 FROM active_workout",
+        )
+        connection.execSQL("DROP TABLE active_workout")
+        connection.execSQL("ALTER TABLE active_workout_new RENAME TO active_workout")
+    }
+}

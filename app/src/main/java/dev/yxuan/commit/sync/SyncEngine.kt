@@ -158,10 +158,14 @@ class SyncEngine(
     }
 
     companion object {
-        /** Synced tables, parents first. `active_workout` is phone-only. */
+        /**
+         * Synced tables, parents first. `active_workout` goes after the sets: a device that sees the workout's new
+         * step has already got the sets that led to it.
+         */
         val TABLES = listOf(
             "commitments", "todos", "completions", "routines", "exercises",
-            "workout_sessions", "workout_sets", "collection_groups", "collection_items", "list_items", "themes", "settings",
+            "workout_sessions", "workout_sets", "active_workout", "collection_groups", "collection_items", "list_items",
+            "themes", "settings",
         )
         private val PHONE_ONLY_COLUMNS = setOf("dirty", "photo_dirty")
         const val PUSH_BATCH = 200

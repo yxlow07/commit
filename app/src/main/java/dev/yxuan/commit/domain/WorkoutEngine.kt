@@ -50,7 +50,7 @@ class WorkoutEngine(
         (1..exercises.size).map { (current + it) % exercises.size }.firstOrNull { remaining(it) > 0 }
     fun start(sessionId: String, routineId: String, now: Long): ActiveWorkoutEntity {
         val base = ActiveWorkoutEntity(
-            sessionId = sessionId, routineId = routineId, exerciseIndex = 0, setNo = 1,
+            id = sessionId, sessionId = sessionId, routineId = routineId, exerciseIndex = 0, setNo = 1,
             phase = READY, phaseStartedAt = now, phaseEndsAt = null, reps = 0, weight = 0.0,
         )
         // First set waits for the user even when timed, so a plank doesn't start on "Start workout".
