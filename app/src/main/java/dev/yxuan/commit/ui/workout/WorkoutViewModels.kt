@@ -93,8 +93,8 @@ class RoutineEditorViewModel(
 
     fun deleteSession(id: String) = launch { history.deleteSession(id) }
 
-    fun saveRoutine(name: String, restBetweenExercisesS: Int, plannedDays: Int) =
-        launch { routines.updateRoutine(routineId, name, restBetweenExercisesS, plannedDays) }
+    fun saveRoutine(name: String, restBetweenExercisesS: Int, plannedDays: Int, icon: String) =
+        launch { routines.updateRoutine(routineId, name, restBetweenExercisesS, plannedDays, icon) }
 
     fun saveExercise(id: String?, input: ExerciseInput) = launch { routines.saveExercise(routineId, id, input) }
     fun deleteExercise(id: String) = launch { routines.deleteExercise(id) }

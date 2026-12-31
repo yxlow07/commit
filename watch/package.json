@@ -1,0 +1,15 @@
+{
+  "name": "commit-watch",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"lib/**/*.test.js\""
+  },
+  "devDependencies": {
+    "@zeppos/zeus-cli": "^1.10.3"
+  },
+  "dependencies": {
+    "@zeppos/zml": "0.0.43"
+  }
+}

@@ -113,6 +113,8 @@ data class RoutineEntity(
     @ColumnInfo(name = "sort_order") val sortOrder: Int,
     /** Weekdays this routine is planned for, as a bitmask (Mon = 1 … Sun = 64). See `domain/Weekdays.kt`. */
     @ColumnInfo(name = "planned_days", defaultValue = "0") val plannedDays: Int = 0,
+    /** Icon key from `ui/workout/RoutineIcons.kt` ("run", "dumbbell", ...); empty = none chosen. The watch draws its own. */
+    @ColumnInfo(defaultValue = "''") val icon: String = "",
 )
 
 @Entity(

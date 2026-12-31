@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -182,6 +184,10 @@ fun LazyListScope.workoutSections(w: WorkoutSections, onOpenRoutine: (String) ->
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ReorderHandle(w.reorder, rid, groupIds, save)
+                // The icon chosen in the routine editor (also shown on the watch), when there is one.
+                RoutineIcons.find(r.routine.icon)?.let {
+                    Icon(it.image, contentDescription = null, tint = c.ink, modifier = Modifier.padding(end = 12.dp).size(24.dp))
+                }
                 Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(r.routine.name, style = Commit.type.titleDialog.copy(fontWeight = FontWeight.Medium), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(parts.joinToString(", "), style = Commit.type.meta, color = lerp(c.muted, accent, 0.35f), maxLines = 2, overflow = TextOverflow.Ellipsis)
