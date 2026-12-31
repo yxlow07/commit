@@ -29,8 +29,8 @@ android {
         applicationId = "dev.yxuan.commit"
         minSdk = 31
         targetSdk = 37
-        versionCode = 9
-        versionName = "1.3.3"
+        versionCode = 10
+        versionName = "1.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
