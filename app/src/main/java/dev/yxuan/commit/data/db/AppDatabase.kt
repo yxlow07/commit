@@ -53,7 +53,7 @@ import kotlinx.coroutines.Dispatchers
         CollectionItemEntity::class,
         ListItemEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // M4: phone-only active_workout table
@@ -64,6 +64,7 @@ import kotlinx.coroutines.Dispatchers
         AutoMigration(from = 6, to = 7), // Collections: collection_groups, collection_items
         AutoMigration(from = 7, to = 8), // todos.description
         AutoMigration(from = 8, to = 9), // Lists: list_items
+        AutoMigration(from = 9, to = 10), // routines.icon
     ],
 )
 @ColumnTypeConverters(Converters::class)

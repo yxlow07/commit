@@ -57,6 +57,8 @@ export interface Routine extends Synced {
   sort_order: number;
   /** Weekday bitmask, Monday = 1 … Sunday = 64. */
   planned_days: number;
+  /** Icon key for the watch app (see app routine editor); empty when none was chosen. */
+  icon?: string;
 }
 
 export interface Exercise extends Synced {

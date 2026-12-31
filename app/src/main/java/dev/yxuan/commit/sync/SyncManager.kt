@@ -18,6 +18,7 @@ import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,8 +29,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /** Sync keys from `local.properties` (see SYNC_SETUP.md). Any key missing = sync is off. */
 object SyncConfig {
@@ -52,6 +56,9 @@ data class SyncState(
     val pending: Int = 0,
     val error: String? = null,
 )
+
+/** The linked watch, as Settings shows it. [lastUsedAt] is server time (epoch ms), null until the watch first asks. */
+data class WatchLink(val linked: Boolean, val lastUsedAt: Long? = null)
 
 /**
  * Sync with Supabase (M7, hand-written; see [SyncEngine]). Only does anything when
@@ -169,7 +176,32 @@ class SyncManager(
         }
     }
 
-    /** Stores this device's FCM token so the Edge Function can wake it after web edits. */
+    /**
+     * Creates the code that links the Zepp OS watch app (migration 0009), replacing any earlier one.
+     * The server keeps only its hash, so this is the one time the code can be shown.
+     */
+    suspend fun createWatchCode(): Result<String> = runCatching {
+        val client = supabase ?: error("Sync is not configured")
+        Json.parseToJsonElement(client.postgrest.rpc("create_watch_token").data).jsonPrimitive.content
+    }
+
+    /** Unlinks the watch: its code stops working at once. */
+    suspend fun revokeWatchCode(): Result<Unit> = runCatching {
+        val client = supabase ?: error("Sync is not configured")
+        client.postgrest.rpc("revoke_watch_token")
+        Unit
+    }
+
+    /** Whether a watch is linked, and when it last asked for data. */
+    suspend fun watchLink(): Result<WatchLink> = runCatching {
+        val client = supabase ?: error("Sync is not configured")
+        val json = Json.parseToJsonElement(client.postgrest.rpc("watch_link_status").data).jsonObject
+        WatchLink(
+            linked = json["linked"]?.jsonPrimitive?.booleanOrNull == true,
+            lastUsedAt = json["last_used_at"]?.jsonPrimitive?.longOrNull,
+        )
+    }
+
     /**
      * 12-month local retention (PRD NF), at most once a day, after a successful sync and inside the
      * sync lock: only rows that have reached the server are removed, and no pull is half-applied.
@@ -184,6 +216,7 @@ class SyncManager(
             .onFailure { Log.w("CommitSync", "Retention purge failed", it) }
     }
 
+    /** Stores this device's FCM token so the Edge Function can wake it after web edits. */
     suspend fun registerPushToken(token: String) {
         val client = supabase ?: return
         if (client.auth.currentSessionOrNull() == null) {

@@ -95,6 +95,7 @@ fun RoutineEditorScreen(
     var name by rememberSaveable { mutableStateOf<String?>(null) }
     var rest by rememberSaveable { mutableStateOf<String?>(null) }
     var planned by rememberSaveable { mutableStateOf<Int?>(null) }
+    var icon by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<ExerciseEntity?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -105,6 +106,7 @@ fun RoutineEditorScreen(
             if (name == null) name = it.name
             if (rest == null) rest = it.restBetweenExercisesS.toString()
             if (planned == null) planned = it.plannedDays
+            if (icon == null) icon = it.icon
         }
     }
 
@@ -115,7 +117,8 @@ fun RoutineEditorScreen(
         if (r != null && n != null && n.isNotBlank()) {
             val restS = rest?.toIntOrNull() ?: r.restBetweenExercisesS
             val days = planned ?: r.plannedDays
-            if (n != r.name || restS != r.restBetweenExercisesS || days != r.plannedDays) viewModel.saveRoutine(n, restS, days)
+            val pick = icon ?: r.icon
+            if (n != r.name || restS != r.restBetweenExercisesS || days != r.plannedDays || pick != r.icon) viewModel.saveRoutine(n, restS, days, pick)
         }
         onBack()
     }
@@ -142,6 +145,7 @@ fun RoutineEditorScreen(
                     CommitTextField(name ?: "", { name = it }, label = "Name", keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
                     NumberField("Rest between exercises, seconds", rest ?: "", { rest = it })
                     PlannedDays(planned ?: 0) { planned = it }
+                    RoutineIconPicker(icon ?: "") { icon = it }
                 }
                 Spacer(Modifier.height(Space.section))
                 SectionHeading("Exercises")

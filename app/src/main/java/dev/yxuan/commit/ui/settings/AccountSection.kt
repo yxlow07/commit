@@ -9,6 +9,8 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -79,6 +81,10 @@ fun AccountSection() {
             }
         }
         message?.let { Text(it, style = Commit.type.meta, color = c.danger) }
+        if (state.signedIn) {
+            Spacer(Modifier.height(Space.section))
+            WatchSection()
+        }
     }
 }
 

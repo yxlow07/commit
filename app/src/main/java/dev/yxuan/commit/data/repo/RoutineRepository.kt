@@ -51,12 +51,13 @@ class RoutineRepository(
         return id
     }
 
-    suspend fun updateRoutine(id: String, name: String, restBetweenExercisesS: Int, plannedDays: Int? = null) {
+    suspend fun updateRoutine(id: String, name: String, restBetweenExercisesS: Int, plannedDays: Int? = null, icon: String? = null) {
         val current = routines.getById(id) ?: return
         routines.upsert(
             current.copy(
                 name = name.trim(), restBetweenExercisesS = restBetweenExercisesS.coerceAtLeast(0),
                 plannedDays = plannedDays ?: current.plannedDays,
+                icon = icon ?: current.icon,
                 updatedAt = clock.millis(), dirty = true,
             )
         )
