@@ -9,6 +9,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import dev.yxuan.commit.ui.goals.GoalEntryDialog
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -28,6 +32,7 @@ import java.time.Clock
 @Composable
 fun AgendaScreen(
     onEditTodo: (String) -> Unit,
+    onOpenGoal: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TodayViewModel = viewModel(factory = AppViewModelFactory),
 ) {
@@ -35,8 +40,10 @@ fun AgendaScreen(
     val c = Commit.colors
     val t = Commit.type
     val clock = Clock.systemDefaultZone()
-    val open = state.agenda.size
-    val late = state.agenda.count { DueLabels.isLate(it.item.dueAt, it.item.hasTime, clock) }
+    var ticking by remember { mutableStateOf<GoalAgendaRow?>(null) }
+    val open = state.agenda.size + state.goalAgenda.size
+    val late = state.agenda.count { DueLabels.isLate(it.item.dueAt, it.item.hasTime, clock) } +
+        state.goalAgenda.count { DueLabels.isLate(it.dueAt, false, clock) }
     val summary = when {
         !state.loaded -> ""
         open == 0 -> "Nothing open."
@@ -52,6 +59,21 @@ fun AgendaScreen(
             }
             Spacer(Modifier.height(Space.l))
         }
-        if (state.loaded && open > 0) timeSections(state.agenda, onEditTodo, onToggle = viewModel::setDone)
+        if (state.loaded && open > 0) {
+            timeSections(state.agenda, state.goalAgenda, onEditTodo, onToggle = viewModel::setDone, onOpenGoal = onOpenGoal, onTickGoal = { ticking = it })
+        }
+    }
+
+    ticking?.let { row ->
+        GoalEntryDialog(
+            title = "Done: ${row.goal.title}",
+            numeric = false,
+            unit = null,
+            initialAmount = "",
+            initialRemarks = "",
+            confirm = "Done",
+            onDismiss = { ticking = null },
+            onSave = { _, remarks -> viewModel.completeGoal(row.goal.id, remarks); ticking = null },
+        )
     }
 }

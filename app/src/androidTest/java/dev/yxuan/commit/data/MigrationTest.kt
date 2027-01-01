@@ -73,6 +73,33 @@ class MigrationTest {
         }
     }
 
+    /** v11 → v12: goals and their entries are new tables; what was there stays, and both tables can be written. */
+    @Test
+    fun migrate11To12AddsGoalsAndKeepsData() = runTest {
+        helper.createDatabase(11).use { v11 ->
+            v11.execSQL(
+                "INSERT INTO commitments (id, user_id, updated_at, deleted, dirty, name, type, color, sort_order, show_in_widget, archived) " +
+                    "VALUES ('c1', 'u', 1, 0, 0, 'Fitness', 'standard', 0, 0, 1, 0)"
+            )
+        }
+        helper.runMigrationsAndValidate(12, emptyList()).use { v12 ->
+            assertEquals("Fitness", v12.single("SELECT name FROM commitments WHERE id = 'c1'"))
+            assertEquals("0", v12.single("SELECT COUNT(*) FROM goals"))
+            assertEquals("0", v12.single("SELECT COUNT(*) FROM goal_entries"))
+            v12.execSQL(
+                "INSERT INTO goals (id, user_id, updated_at, deleted, dirty, commitment_id, title, description, mode, repeat_days, unit, target, sort_order) " +
+                    "VALUES ('g1', 'u', 1, 0, 1, 'c1', 'Push-ups', '', 'total', NULL, 'reps', 100.5, 0)"
+            )
+            v12.execSQL(
+                "INSERT INTO goal_entries (id, user_id, updated_at, deleted, dirty, goal_id, done_at, amount, remarks) " +
+                    "VALUES ('e1', 'u', 1, 0, 1, 'g1', 1000, 20.0, 'easy')"
+            )
+            assertEquals("Push-ups|total|100.5|20.0|easy", v12.single(
+                "SELECT g.title || '|' || g.mode || '|' || g.target || '|' || e.amount || '|' || e.remarks FROM goals g JOIN goal_entries e ON e.goal_id = g.id"
+            ))
+        }
+    }
+
     private fun SQLiteConnection.single(sql: String): String = prepare(sql).use { st ->
         assertTrue("no row for $sql", st.step())
         st.getText(0)

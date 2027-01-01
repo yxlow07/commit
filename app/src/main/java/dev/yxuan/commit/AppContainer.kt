@@ -75,6 +75,10 @@ class AppContainer(context: Context) {
     }
 
     /** Lists are app-only: no widget, alarms or recaps, so edits only need to sync. */
+    val goalRepository by lazy {
+        dev.yxuan.commit.data.repo.GoalRepository(database, clock) { syncManager.requestSync() }
+    }
+
     val listRepository by lazy {
         dev.yxuan.commit.data.repo.ListRepository(database, clock) { syncManager.requestSync() }
     }

@@ -2,6 +2,9 @@ package dev.yxuan.commit.data.db
 
 import dev.yxuan.commit.data.db.dao.ListDao
 import dev.yxuan.commit.data.db.entity.ListItemEntity
+import dev.yxuan.commit.data.db.entity.GoalEntity
+import dev.yxuan.commit.data.db.entity.GoalEntryEntity
+import dev.yxuan.commit.data.db.dao.GoalDao
 import android.content.Context
 import androidx.room3.AutoMigration
 import androidx.room3.ColumnTypeConverters
@@ -55,8 +58,10 @@ import kotlinx.coroutines.Dispatchers
         CollectionGroupEntity::class,
         CollectionItemEntity::class,
         ListItemEntity::class,
+        GoalEntity::class,
+        GoalEntryEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // M4: phone-only active_workout table
@@ -68,6 +73,7 @@ import kotlinx.coroutines.Dispatchers
         AutoMigration(from = 7, to = 8), // todos.description
         AutoMigration(from = 8, to = 9), // Lists: list_items
         AutoMigration(from = 9, to = 10), // routines.icon
+        AutoMigration(from = 11, to = 12), // Goals: goals, goal_entries
     ],
 )
 @ColumnTypeConverters(Converters::class)
@@ -84,6 +90,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun activeWorkoutDao(): ActiveWorkoutDao
     abstract fun collectionDao(): CollectionDao
     abstract fun listDao(): ListDao
+    abstract fun goalDao(): GoalDao
 
     companion object {
         const val FILE_NAME = "commit.db"

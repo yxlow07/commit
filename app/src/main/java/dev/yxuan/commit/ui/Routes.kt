@@ -45,6 +45,14 @@ data class TodoEditorRoute(val todoId: String? = null, val commitmentId: String?
 @Serializable
 data class ListRoute(val id: String)
 
+/** A goals group (commitment of type GOAL): its goals. */
+@Serializable
+data class GoalRoute(val id: String)
+
+/** One goal: where it stands and the timeline of everything logged on it. */
+@Serializable
+data class GoalDetailRoute(val id: String)
+
 /** A collection (commitment of type COLLECTION): its groups and items. */
 @Serializable
 data class CollectionRoute(val id: String)

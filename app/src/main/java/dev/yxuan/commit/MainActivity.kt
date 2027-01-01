@@ -193,11 +193,15 @@ private fun CommitNavHost(pendingRoute: Any?, onRouteOpened: () -> Unit) {
                                 onOpenCommitment = { nav.navigate(CommitmentRoute(it)) },
                                 onOpenCollection = { nav.navigate(dev.yxuan.commit.ui.CollectionRoute(it)) },
                                 onOpenList = { nav.navigate(dev.yxuan.commit.ui.ListRoute(it)) },
+                                onOpenGoal = { nav.navigate(dev.yxuan.commit.ui.GoalRoute(it)) },
                                 onOpenRoutine = { nav.navigate(RoutineEditorRoute(it)) },
                                 onOpenLive = openLive,
                                 startCreating = newCommitment,
                             )
-                            NavTab.Agenda -> AgendaScreen(onEditTodo = { nav.navigate(TodoEditorRoute(todoId = it)) })
+                            NavTab.Agenda -> AgendaScreen(
+                                onEditTodo = { nav.navigate(TodoEditorRoute(todoId = it)) },
+                                onOpenGoal = { nav.navigate(dev.yxuan.commit.ui.GoalDetailRoute(it)) },
+                            )
                             NavTab.History -> HistoryScreen(
                                 onOpenSession = { nav.navigate(SessionDetailRoute(it)) },
                                 onOpenDay = { nav.navigate(RecapRoute(RecapKind.NIGHT.name, it.toEpochDay())) },
@@ -247,6 +251,15 @@ private fun CommitNavHost(pendingRoute: Any?, onRouteOpened: () -> Unit) {
         }
         composable<dev.yxuan.commit.ui.ListRoute> {
             dev.yxuan.commit.ui.lists.ListScreen(onBack = { nav.popBackStack() })
+        }
+        composable<dev.yxuan.commit.ui.GoalRoute> {
+            dev.yxuan.commit.ui.goals.GoalsScreen(
+                onBack = { nav.popBackStack() },
+                onOpenGoal = { nav.navigate(dev.yxuan.commit.ui.GoalDetailRoute(it)) },
+            )
+        }
+        composable<dev.yxuan.commit.ui.GoalDetailRoute> {
+            dev.yxuan.commit.ui.goals.GoalDetailScreen(onBack = { nav.popBackStack() })
         }
         composable<SessionDetailRoute> {
             SessionDetailScreen(onBack = { nav.popBackStack() })
