@@ -44,7 +44,7 @@ export default function CommitmentsPage() {
   const todosQ = useTable("todos");
   const routinesQ = useTable("routines");
   const exercisesQ = useTable("exercises");
-  const [dialog, setDialog] = useState<{ commitment: Commitment | null; type: CommitmentType } | null>(null);
+  const [dialog, setDialog] = useState<{ commitment: Commitment | null; type: CommitmentType; lockType?: boolean } | null>(null);
 
   // Old links (?c=<id>) open the commitment page.
   const legacy = params.get("c");
@@ -104,7 +104,7 @@ export default function CommitmentsPage() {
         <>
           <section className="flex flex-col" aria-labelledby="h-commitments">
             <SectionHeader id="h-commitments" title="Commitments">
-              <IconButton label="New commitment" onClick={() => setDialog({ commitment: null, type: "standard" })}>{Icons.plus}</IconButton>
+              <IconButton label="New commitment" onClick={() => setDialog({ commitment: null, type: "standard", lockType: true })}>{Icons.plus}</IconButton>
             </SectionHeader>
             {todoGroup.length === 0 && <EmptyText className="py-2">Add your first commitment, like Study or Work.</EmptyText>}
             <SortableList
@@ -126,7 +126,7 @@ export default function CommitmentsPage() {
           {collectionGroup.length > 0 && (
             <section className="flex flex-col" aria-labelledby="h-collections">
               <SectionHeader id="h-collections" title="Collections">
-                <IconButton label="New collection" onClick={() => setDialog({ commitment: null, type: "collection" })}>{Icons.plus}</IconButton>
+                <IconButton label="New collection" onClick={() => setDialog({ commitment: null, type: "collection", lockType: true })}>{Icons.plus}</IconButton>
               </SectionHeader>
               <SortableList
                 items={collectionGroup}
@@ -142,7 +142,7 @@ export default function CommitmentsPage() {
           {listGroup.length > 0 && (
             <section className="flex flex-col" aria-labelledby="h-lists">
               <SectionHeader id="h-lists" title="Lists">
-                <IconButton label="New list" onClick={() => setDialog({ commitment: null, type: "list" })}>{Icons.plus}</IconButton>
+                <IconButton label="New list" onClick={() => setDialog({ commitment: null, type: "list", lockType: true })}>{Icons.plus}</IconButton>
               </SectionHeader>
               <SortableList
                 items={listGroup}
@@ -158,7 +158,7 @@ export default function CommitmentsPage() {
           {goalGroup.length > 0 && (
             <section className="flex flex-col" aria-labelledby="h-goals">
               <SectionHeader id="h-goals" title="Goals">
-                <IconButton label="New goals group" onClick={() => setDialog({ commitment: null, type: "goal" })}>{Icons.plus}</IconButton>
+                <IconButton label="New goals group" onClick={() => setDialog({ commitment: null, type: "goal", lockType: true })}>{Icons.plus}</IconButton>
               </SectionHeader>
               <SortableList
                 items={goalGroup}
@@ -174,7 +174,7 @@ export default function CommitmentsPage() {
       )}
 
       <CommitmentDialog open={dialog != null} onClose={() => setDialog(null)} commitment={dialog?.commitment ?? null}
-        type={dialog?.type ?? "standard"} nextSortOrder={nextOrder} />
+        type={dialog?.type ?? "standard"} lockType={dialog?.lockType} nextSortOrder={nextOrder} />
     </div>
   );
 }

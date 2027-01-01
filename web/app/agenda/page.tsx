@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useTable } from "@/lib/data/store";
-import { goalStatus, lastDoneOf, repeatLabel, repeats } from "@/lib/domain/goals";
+import { goalStatus, lastDoneOf, repeatLabel, ticks as isTickGoal } from "@/lib/domain/goals";
 import type { Commitment, Goal } from "@/lib/domain/types";
 import { LogDialog } from "@/components/GoalDialogs";
 import { useGoalData } from "@/components/GoalBits";
@@ -40,16 +40,17 @@ export default function AgendaPage() {
   const online = useOnline();
   const goalData = useGoalData();
   const [doneGoal, setDoneGoal] = useState<Goal | null>(null);
-  // Open repeating goals of live goals groups; each is due on the last day to do it.
+  // Open tick goals of live goals groups. A repeating one is due on the last day to do it; a one-off has no day.
   const goalRows = useMemo(() => {
-    const rows: { goal: Goal; commitment: Commitment; dueAt: number }[] = [];
+    const rows: { goal: Goal; commitment: Commitment; dueAt: number | null }[] = [];
     for (const g of goalData.goals) {
       const c = byId.get(g.commitment_id);
-      if (!c || c.type !== "goal" || !repeats(g)) continue;
+      if (!c || c.type !== "goal" || !isTickGoal(g)) continue;
       const s = goalStatus(g, lastDoneOf(goalData.byGoal.get(g.id) ?? []), today);
       if (s.state === "open") rows.push({ goal: g, commitment: c, dueAt: s.dueDay });
+      else if (s.state === "undated") rows.push({ goal: g, commitment: c, dueAt: null });
     }
-    return rows.sort((a, b) => a.dueAt - b.dueAt || a.goal.title.localeCompare(b.goal.title));
+    return rows.sort((a, b) => (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity) || a.goal.title.localeCompare(b.goal.title));
   }, [goalData.goals, goalData.byGoal, byId, today]);
   const sectionOf = (dueAt: number | null, hasTime: boolean): (typeof SECTIONS)[number] => {
     if (dueAt == null) return "No date";

@@ -13,19 +13,20 @@ import { Button, Dialog, ErrorText, Field, FieldGroup, IconTile, Icons, Segmente
 
 /** New or edit commitment (F1.1–F1.3). Archive sits bottom left, as on the phone, with an undo toast. */
 export function CommitmentDialog({
-  open, onClose, commitment, type = "standard", nextSortOrder,
-}: { open: boolean; onClose: () => void; commitment: Commitment | null; type?: CommitmentType; nextSortOrder: number }) {
+  open, onClose, commitment, type = "standard", nextSortOrder, lockType = false,
+}: { open: boolean; onClose: () => void; commitment: Commitment | null; type?: CommitmentType; nextSortOrder: number; lockType?: boolean }) {
   const title = commitment
     ? (commitment.type === "workout" ? "Edit workout" : commitment.type === "collection" ? "Edit collection" : commitment.type === "list" ? "Edit list" : commitment.type === "goal" ? "Edit goals" : "Edit commitment")
     : type === "workout" ? "New workout commitment" : type === "collection" ? "New collection" : type === "list" ? "New list" : type === "goal" ? "New goals group" : "New commitment";
   return (
     <Dialog open={open} onClose={onClose} title={title}>
-      {open && <Form commitment={commitment} initialType={type} nextSortOrder={nextSortOrder} onDone={onClose} />}
+      {open && <Form commitment={commitment} initialType={type} lockType={lockType} nextSortOrder={nextSortOrder} onDone={onClose} />}
     </Dialog>
   );
 }
 
-function Form({ commitment, initialType, nextSortOrder, onDone }: { commitment: Commitment | null; initialType: CommitmentType; nextSortOrder: number; onDone: () => void }) {
+/** [lockType]: a new commitment of [initialType] only (opened from the + beside a section heading), so the Type picker is left out. */
+function Form({ commitment, initialType, lockType, nextSortOrder, onDone }: { commitment: Commitment | null; initialType: CommitmentType; lockType: boolean; nextSortOrder: number; onDone: () => void }) {
   const qc = useQueryClient();
   const router = useRouter();
   const toast = useToast();
@@ -66,7 +67,7 @@ function Form({ commitment, initialType, nextSortOrder, onDone }: { commitment: 
       <Field label="Name" htmlFor="commitment-name">
         <TextField id="commitment-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={type === "workout" ? "Gym, Running…" : type === "collection" ? "Stamps, Vinyl, Cards…" : type === "list" ? "Places, Shopping, Books…" : type === "goal" ? "Fitness, Family, Learning…" : "Study, Work, Home…"} />
       </Field>
-      {!commitment && (
+      {!commitment && !lockType && (
         <FieldGroup label="Type">
           <Segmented label="Type" value={type} onChange={setType} items={[{ id: "standard", label: "Todos" }, { id: "workout", label: "Workouts" }, { id: "collection", label: "Collection" }, { id: "list", label: "List" }, { id: "goal", label: "Goals" }]} scroll />
         </FieldGroup>
