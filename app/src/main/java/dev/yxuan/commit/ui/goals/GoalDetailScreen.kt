@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -44,6 +46,7 @@ import androidx.navigation.toRoute
 import dev.yxuan.commit.data.db.entity.CommitmentEntity
 import dev.yxuan.commit.data.db.entity.GoalEntity
 import dev.yxuan.commit.data.db.entity.GoalEntryEntity
+import dev.yxuan.commit.data.db.entity.GoalPeriod
 import dev.yxuan.commit.data.db.entity.GoalMode
 import dev.yxuan.commit.data.repo.CommitmentRepository
 import dev.yxuan.commit.data.repo.GoalRepository
@@ -91,8 +94,8 @@ class GoalDetailViewModel(
     val entries: StateFlow<List<GoalEntryEntity>?> =
         repo.observeGoalEntries(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun save(commitmentId: String, title: String, description: String, mode: GoalMode, repeatDays: Int?, unit: String?, target: Double?) =
-        launch { repo.save(id, commitmentId, title, description, mode, repeatDays, unit, target) }
+    fun save(commitmentId: String, title: String, description: String, mode: GoalMode, repeatDays: Int?, unit: String?, target: Double?, period: String?) =
+        launch { repo.save(id, commitmentId, title, description, mode, repeatDays, unit, target, period) }
 
     fun log(amount: Double?, remarks: String) = launch { repo.log(id, amount, remarks) }
     fun editEntry(entryId: String, amount: Double?, remarks: String) = launch { repo.editEntry(entryId, amount, remarks) }
@@ -149,9 +152,31 @@ fun GoalDetailScreen(onBack: () -> Unit, viewModel: GoalDetailViewModel = viewMo
                             Text(g.description, style = Commit.type.body, color = c.textStrong, modifier = Modifier.padding(top = Space.s))
                         }
                         if (g.mode.isNumeric) {
-                            Goals.progress(g, entries).fraction?.let { ProgressBar(it, accent, Modifier.padding(top = Space.m)) }
+                            Goals.progress(g, entries, today, zone).fraction?.let { ProgressBar(it, accent, Modifier.padding(top = Space.m)) }
                         }
                     }
+                }
+            }
+            if (g != null) {
+                val resets = g.resets
+                val past = if (resets != null) Goals.pastPeriods(g, entries, today, zone) else emptyList()
+                if (resets != null && past.isNotEmpty()) {
+                    item(key = "periods-heading") {
+                        SectionHeading(
+                            if (resets == GoalPeriod.MONTHLY) "Past months" else "Past weeks",
+                            Modifier.padding(horizontal = Space.screenSide).padding(top = Space.xxl, bottom = Space.s),
+                        )
+                    }
+                    items(past, key = { "period-" + it.start }) { result ->
+                        PeriodRow(
+                            label = GoalLabels.period(resets, result.start, today),
+                            value = if (result.logged) GoalLabels.progress(g, result.progress) else "Nothing logged",
+                            reached = result.progress.achieved,
+                            accent = accent,
+                        )
+                    }
+                }
+                item(key = "timeline-heading") {
                     SectionHeading("Timeline", Modifier.padding(horizontal = Space.screenSide).padding(top = Space.xxl, bottom = Space.s))
                 }
             }
@@ -189,14 +214,14 @@ fun GoalDetailScreen(onBack: () -> Unit, viewModel: GoalDetailViewModel = viewMo
     }
 
     if (g != null && logging) {
-        val progress = if (g.mode.isNumeric) Goals.progress(g, entries) else null
+        val progress = if (g.mode.isNumeric) Goals.progress(g, entries, today, zone) else null
         GoalEntryDialog(
             title = if (g.mode.isNumeric) "Log ${g.title}" else "Done: ${g.title}",
             numeric = g.mode.isNumeric,
             unit = g.unit,
             initialAmount = when {
                 g.mode == GoalMode.TOTAL -> "1"
-                g.mode == GoalMode.BEST && progress != null && progress.value > 0 -> Goals.amount(progress.value)
+                g.mode.keepsBest && progress != null && progress.value > 0 -> Goals.amount(progress.value)
                 else -> ""
             },
             initialRemarks = "",
@@ -231,8 +256,8 @@ fun GoalDetailScreen(onBack: () -> Unit, viewModel: GoalDetailViewModel = viewMo
         GoalDialog(
             goal = g,
             onDismiss = { editingGoal = false },
-            onSave = { title, description, mode, days, unit, target ->
-                viewModel.save(g.commitmentId, title, description, mode, days, unit, target)
+            onSave = { title, description, mode, days, unit, target, period ->
+                viewModel.save(g.commitmentId, title, description, mode, days, unit, target, period)
                 editingGoal = false
             },
             onDelete = { viewModel.delete(); editingGoal = false },
@@ -240,14 +265,29 @@ fun GoalDetailScreen(onBack: () -> Unit, viewModel: GoalDetailViewModel = viewMo
     }
 }
 
+/** One finished week or month: its name, what was reached against the target, and "Reached" when the target was met. */
+@Composable
+private fun PeriodRow(label: String, value: String, reached: Boolean, accent: Color, modifier: Modifier = Modifier) {
+    val c = Commit.colors
+    val t = Commit.type
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = Space.screenSide),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = t.body, color = c.ink, modifier = Modifier.weight(1f))
+        Text(value, style = t.body.tnum(), color = c.muted)
+        if (reached) Text("Reached", style = t.meta, color = accent, modifier = Modifier.padding(start = Space.m))
+    }
+}
+
 /** "Once a week, due by Sunday" or "120 / 100 reps, achieved 1 Jan". */
 private fun statusLine(goal: GoalEntity, entries: List<GoalEntryEntity>, today: LocalDate, zone: java.time.ZoneId): String =
-    if (goal.mode.repeats) {
+    if (goal.mode.ticks) {
         val status: GoalStatus = Goals.status(goal, entries.maxOfOrNull { it.doneAt }, today, zone)
         GoalLabels.repeat(goal) + ", " + GoalLabels.status(goal, status, today).replaceFirstChar { it.lowercase() }
     } else {
-        val progress = Goals.progress(goal, entries)
-        GoalLabels.progress(goal, progress) + (progress.achievedAt?.let { ", " + GoalLabels.achieved(it, zone).replaceFirstChar { ch -> ch.lowercase() } } ?: "")
+        val progress = Goals.progress(goal, entries, today, zone)
+        GoalLabels.progressLine(goal, progress) + (progress.achievedAt?.let { ", " + GoalLabels.achieved(it, zone).replaceFirstChar { ch -> ch.lowercase() } } ?: "")
     }
 
 /**

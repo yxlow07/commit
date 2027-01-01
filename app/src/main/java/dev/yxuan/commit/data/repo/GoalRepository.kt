@@ -6,6 +6,7 @@ import dev.yxuan.commit.data.db.dao.GoalEntryRow
 import dev.yxuan.commit.data.db.entity.GoalEntity
 import dev.yxuan.commit.data.db.entity.GoalEntryEntity
 import dev.yxuan.commit.data.db.entity.GoalMode
+import dev.yxuan.commit.data.db.entity.GoalPeriod
 import kotlinx.coroutines.flow.Flow
 import java.time.Clock
 import java.util.UUID
@@ -27,6 +28,8 @@ class GoalRepository(
     fun observeGoal(id: String): Flow<GoalEntity?> = dao.observeGoal(id)
     fun observeGoalEntries(goalId: String): Flow<List<GoalEntryEntity>> = dao.observeGoalEntries(goalId)
     fun observeAggregates(): Flow<List<GoalAggregate>> = dao.observeAggregates()
+
+    fun observePeriodEntries() = dao.observePeriodEntries()
     fun observeGroupEntries(commitmentId: String): Flow<List<GoalEntryEntity>> = dao.observeGroupEntries(commitmentId)
     fun observeEntryRowsSince(since: Long): Flow<List<GoalEntryRow>> = dao.observeEntryRowsSince(since)
 
@@ -43,6 +46,7 @@ class GoalRepository(
         repeatDays: Int?,
         unit: String?,
         target: Double?,
+        period: String? = null,
     ) {
         if (title.isBlank()) return
         val base = if (goalId == null) {
@@ -61,6 +65,7 @@ class GoalRepository(
                 repeatDays = if (mode == GoalMode.INTERVAL) (repeatDays ?: 1).coerceAtLeast(1) else null,
                 unit = if (mode.isNumeric) unit?.trim()?.takeIf { it.isNotEmpty() } else null,
                 target = if (mode.isNumeric) target?.takeIf { it > 0 } else null,
+                period = if (mode.isNumeric) GoalPeriod.of(period)?.key else null,
             )
         )
     }

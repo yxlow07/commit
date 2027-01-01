@@ -25,6 +25,114 @@ class GoalsTest {
     private fun entry(id: String, doneAt: Long, amount: Double?, deleted: Boolean = false) =
         GoalEntryEntity(id = id, updatedAt = 0, goalId = "g", doneAt = doneAt, amount = amount, deleted = deleted)
 
+    private fun saving() = goal(GoalMode.TOTAL, target = 300.0).copy(period = "monthly")
+
+    @Test
+    fun aMonthlyTotalCountsOnlyThisMonth() {
+        val e = listOf(entry("a", at(2026, 10, 20), 120.0), entry("b", at(2026, 11, 3), 100.0), entry("c", at(2026, 11, 17), 50.0))
+        val p = Goals.progress(saving(), e, day(2026, 11, 18), zone)
+        assertEquals(150.0, p.value, 0.0)
+        assertNull(p.achievedAt)
+        assertEquals(0.5f, p.fraction!!, 0f)
+        assertEquals(120.0, Goals.progress(saving(), e, day(2026, 10, 25), zone).value, 0.0)
+    }
+
+    @Test
+    fun aMonthlyGoalIsReachedWithinTheMonthAndStartsAgainNextMonth() {
+        val e = listOf(entry("a", at(2026, 10, 2), 200.0), entry("b", at(2026, 10, 28), 150.0))
+        assertEquals(at(2026, 10, 28), Goals.progress(saving(), e, day(2026, 10, 30), zone).achievedAt)
+        val nov = Goals.progress(saving(), e, day(2026, 11, 1), zone)
+        assertEquals(0.0, nov.value, 0.0)
+        assertNull(nov.achievedAt)
+    }
+
+    @Test
+    fun pastMonthsListEveryMonthSinceTheFirstEntryIncludingMisses() {
+        val e = listOf(entry("a", at(2026, 9, 10), 320.0), entry("c", at(2026, 11, 3), 100.0))
+        val past = Goals.pastPeriods(saving(), e, day(2026, 11, 18), zone)
+        assertEquals(listOf(day(2026, 10, 1), day(2026, 9, 1)), past.map { it.start })
+        assertFalse(past[0].logged)
+        assertFalse(past[0].progress.achieved)
+        assertTrue(past[1].logged)
+        assertTrue(past[1].progress.achieved)
+        assertEquals(320.0, past[1].progress.value, 0.0)
+    }
+
+    @Test
+    fun weeklyPeriodsRunMondayToSunday() {
+        assertEquals(day(2026, 11, 16), Goals.periodStart(dev.yxuan.commit.data.db.entity.GoalPeriod.WEEKLY, day(2026, 11, 22)))
+        assertEquals(day(2026, 11, 23), Goals.periodStart(dev.yxuan.commit.data.db.entity.GoalPeriod.WEEKLY, day(2026, 11, 23)))
+        assertEquals(day(2026, 11, 1), Goals.periodStart(dev.yxuan.commit.data.db.entity.GoalPeriod.MONTHLY, day(2026, 11, 30)))
+    }
+
+    @Test
+    fun theSummaryUsesTheCurrentPeriodNotTheAllTimeTotal() {
+        val lastMonth = listOf(entry("a", at(2026, 10, 10), 500.0))
+        val allTime = GoalAggregate("g", at(2026, 10, 10), 500.0, 500.0, 1, 500.0)
+        assertEquals(0, Goals.summarize(listOf(saving()), mapOf("g" to allTime), day(2026, 11, 18), zone, mapOf("g" to lastMonth)).achieved)
+        val thisMonth = lastMonth + entry("b", at(2026, 11, 2), 300.0)
+        assertEquals(1, Goals.summarize(listOf(saving()), mapOf("g" to allTime), day(2026, 11, 18), zone, mapOf("g" to thisMonth)).achieved)
+    }
+
+    @Test
+    fun onlyNumberGoalsReset() {
+        assertNull(goal(GoalMode.WEEKLY).copy(period = "monthly").resets)
+        assertNull(goal(GoalMode.TOTAL).resets)
+    }
+
+    private fun lowest(target: Double? = 25.0) = goal(GoalMode.LOWEST, target = target)
+
+    @Test
+    fun lowestKeepsTheLowestValueAndReachesTheTargetAtOrUnderIt() {
+        val p = Goals.progress(lowest(), listOf(entry("a", at(2026, 11, 1), 31.0), entry("b", at(2026, 11, 8), 27.0), entry("c", at(2026, 11, 15), 24.5), entry("d", at(2026, 11, 22), 26.0)))
+        assertEquals(24.5, p.value, 0.0)
+        assertEquals(at(2026, 11, 15), p.achievedAt)
+        assertEquals(1f, p.fraction!!, 0f)
+    }
+
+    @Test
+    fun lowestAboveTheTargetIsNotAchievedAndShowsHowClose() {
+        val p = Goals.progress(lowest(), listOf(entry("a", at(2026, 11, 1), 31.0), entry("b", at(2026, 11, 8), 27.5)))
+        assertEquals(27.5, p.value, 0.0)
+        assertNull(p.achievedAt)
+        assertEquals(25f / 27.5f, p.fraction!!, 0.0001f)
+    }
+
+    @Test
+    fun lowestIsNotAchievedAnyMoreWhenTheBestEntryIsDeleted() {
+        val p = Goals.progress(lowest(), listOf(entry("a", at(2026, 11, 1), 27.0), entry("c", at(2026, 11, 15), 24.0, deleted = true)))
+        assertEquals(27.0, p.value, 0.0)
+        assertNull(p.achievedAt)
+    }
+
+    @Test
+    fun lowestWithNoEntriesIsNotAchievedInTheSummary() {
+        assertEquals(0, Goals.summarize(listOf(lowest()), emptyMap(), day(2026, 11, 18), zone).achieved)
+        val withEntry = GoalAggregate("g", at(2026, 11, 15), null, 24.0, 1, 24.0)
+        assertEquals(1, Goals.summarize(listOf(lowest()), mapOf("g" to withEntry), day(2026, 11, 18), zone).achieved)
+    }
+
+    @Test
+    fun oneOffNotDoneHasNoDueDay() {
+        assertEquals(GoalStatus.Undated, Goals.status(goal(GoalMode.ONCE), null, day(2026, 11, 18), zone))
+    }
+
+    @Test
+    fun oneOffStaysFinishedForever() {
+        val done = at(2026, 1, 5)
+        assertEquals(GoalStatus.Finished(day(2026, 1, 5)), Goals.status(goal(GoalMode.ONCE), done, day(2026, 1, 5), zone))
+        assertEquals(GoalStatus.Finished(day(2026, 1, 5)), Goals.status(goal(GoalMode.ONCE), done, day(2027, 6, 1), zone))
+    }
+
+    @Test
+    fun summaryCountsAnOpenOneOffAsDue() {
+        val goals = listOf(goal(GoalMode.ONCE).copy(id = "a"), goal(GoalMode.ONCE).copy(id = "b"))
+        val done = GoalAggregate("b", at(2026, 11, 10), null, null, 1)
+        val s = Goals.summarize(goals, mapOf("b" to done), day(2026, 11, 18), zone)
+        assertEquals(2, s.total)
+        assertEquals(1, s.due)
+    }
+
     // Monday 16 Nov 2026 to Sunday 22 Nov 2026.
     @Test
     fun weeklyNeverDoneIsDueBySunday() {

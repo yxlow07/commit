@@ -71,6 +71,8 @@ fun CommitmentDialog(
     initial: CommitmentEntity?,
     onDismiss: () -> Unit,
     onSave: (name: String, type: CommitmentType, color: Int, showInWidget: Boolean) -> Unit,
+    /** A new commitment of this type only, from the + beside a section heading: the Type picker is left out. */
+    fixedType: CommitmentType? = null,
     onArchive: (() -> Unit)? = null,
     /** Workouts only: saves, then asks for a new routine. */
     onAddRoutine: (() -> Unit)? = null,
@@ -78,7 +80,7 @@ fun CommitmentDialog(
     val c = Commit.colors
     var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
     var color by rememberSaveable { mutableStateOf(initial?.color ?: CommitmentPalette.first()) }
-    var type by rememberSaveable { mutableStateOf(initial?.type ?: CommitmentType.STANDARD) }
+    var type by rememberSaveable { mutableStateOf(initial?.type ?: fixedType ?: CommitmentType.STANDARD) }
     // Until it's touched, a new commitment's switch follows the type picked.
     var widgetChoice by rememberSaveable { mutableStateOf(initial?.showInWidget) }
     val showInWidget = type != CommitmentType.GOAL && (widgetChoice ?: type.onWidgetByDefault) // goals have no widget tab
@@ -118,7 +120,7 @@ fun CommitmentDialog(
             label = "Name",
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
         )
-        if (initial == null) {
+        if (initial == null && fixedType == null) {
             Column {
                 FieldLabel("Type")
                 SegmentedControl(CommitmentType.entries, type, { type = it }, label = { when (it) { CommitmentType.STANDARD -> "Todos"; CommitmentType.WORKOUT -> "Workout"; CommitmentType.COLLECTION -> "Collection"; CommitmentType.LIST -> "List"; CommitmentType.GOAL -> "Goals" } }, scrollable = true)
