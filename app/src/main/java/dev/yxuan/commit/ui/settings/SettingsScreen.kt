@@ -63,6 +63,7 @@ class SettingsViewModel(
     /** Every commitment, in the app's order: any of them can be a widget tab. */
     val widgetChoices: StateFlow<List<CommitmentEntity>> =
         commitmentRepo.observeActive()
+            .map { list -> list.filter { it.type != CommitmentType.GOAL } } // goals have no widget tab
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun setShowInWidget(id: String, show: Boolean) {
@@ -150,6 +151,7 @@ fun SettingsScreen(
                             CommitmentType.WORKOUT -> "Workouts"
                             CommitmentType.LIST -> "List"
                             CommitmentType.COLLECTION -> "Collection"
+                            CommitmentType.GOAL -> "Goals"
                         }
                         Text(kind, style = Commit.type.meta, color = c.muted)
                     }

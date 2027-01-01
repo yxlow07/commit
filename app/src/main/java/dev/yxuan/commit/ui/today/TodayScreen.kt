@@ -80,6 +80,10 @@ import dev.yxuan.commit.ui.components.PrimaryButton
 import dev.yxuan.commit.ui.components.PrimaryRoundButton
 import dev.yxuan.commit.ui.components.TextAction
 import dev.yxuan.commit.ui.format.DueLabels
+import dev.yxuan.commit.ui.format.GoalLabels
+import dev.yxuan.commit.data.db.entity.GoalEntity
+import dev.yxuan.commit.domain.GoalStatus
+import dev.yxuan.commit.domain.Goals
 import dev.yxuan.commit.ui.theme.Commit
 import dev.yxuan.commit.ui.theme.Space
 import dev.yxuan.commit.ui.theme.tnum
@@ -104,7 +108,25 @@ data class TodayRow(val commitment: CommitmentEntity, val detail: String, val co
 /** One open todo in the time view, with the commitment it belongs to. */
 data class AgendaRow(val item: TodoItem, val commitment: CommitmentEntity)
 
-data class TodayState(val summary: String, val rows: List<TodayRow>, val loaded: Boolean, val agenda: List<AgendaRow> = emptyList())
+/** An open repeating goal in the time view: [dueAt] is the start of its due day, so it sorts and sections like a date-only todo. */
+data class GoalAgendaRow(val goal: GoalEntity, val commitment: CommitmentEntity, val dueAt: Long)
+
+data class TodayState(
+    val summary: String,
+    val rows: List<TodayRow>,
+    val loaded: Boolean,
+    val agenda: List<AgendaRow> = emptyList(),
+    val goalAgenda: List<GoalAgendaRow> = emptyList(),
+)
+
+/** Everything the Today view model builds its state from. */
+private class Sources(
+    val list: List<CommitmentEntity>,
+    val open: List<TodoEntity>,
+    val routines: List<RoutineSummary>,
+    val progress: List<dev.yxuan.commit.data.db.dao.CollectionProgress>,
+    val listProgress: List<dev.yxuan.commit.data.db.dao.ListProgress>,
+)
 
 class TodayViewModel(
     private val commitments: CommitmentRepository,
@@ -112,13 +134,19 @@ class TodayViewModel(
     routines: RoutineRepository,
     collections: dev.yxuan.commit.data.repo.CollectionRepository,
     lists: dev.yxuan.commit.data.repo.ListRepository,
+    private val goals: dev.yxuan.commit.data.repo.GoalRepository,
     private val clock: Clock,
 ) : ViewModel() {
-    val state: StateFlow<TodayState> = combine(
+    private val sources = combine(
         commitments.observeActive(), todoRepository.observeOpenAll(), routines.observeSummaries(), collections.observeProgress(),
         lists.observeProgress(),
-    ) { list, open, routineList, progress, listProgress ->
-        build(list, open, routineList, progress.associateBy { it.commitmentId }, listProgress.associateBy { it.commitmentId })
+    ) { list, open, routineList, progress, listProgress -> Sources(list, open, routineList, progress, listProgress) }
+
+    val state: StateFlow<TodayState> = combine(sources, goals.observeActive(), goals.observeAggregates()) { s, goalList, aggregates ->
+        build(
+            s.list, s.open, s.routines, s.progress.associateBy { it.commitmentId }, s.listProgress.associateBy { it.commitmentId },
+            goalList, aggregates.associateBy { it.goalId },
+        )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayState("", emptyList(), loaded = false))
 
@@ -128,6 +156,11 @@ class TodayViewModel(
 
     fun setDone(todoId: String, done: Boolean) {
         viewModelScope.launch { todoRepository.setDone(todoId, done) }
+    }
+
+    /** Ticks a repeating goal from the Agenda, with what was written in the Done dialog. */
+    fun completeGoal(goalId: String, remarks: String) {
+        viewModelScope.launch { goals.log(goalId, null, remarks) }
     }
 
     fun create(name: String, type: CommitmentType, color: Int, showInWidget: Boolean) {
@@ -140,12 +173,21 @@ class TodayViewModel(
         routineList: List<RoutineSummary>,
         progress: Map<String, dev.yxuan.commit.data.db.dao.CollectionProgress>,
         listProgress: Map<String, dev.yxuan.commit.data.db.dao.ListProgress>,
+        goalList: List<GoalEntity>,
+        goalAggregates: Map<String, dev.yxuan.commit.data.db.dao.GoalAggregate>,
     ): TodayState {
         val today = LocalDate.now(clock)
+        val goalsByGroup = goalList.groupBy { it.commitmentId }
+        val byId = list.associateBy { it.id }
+        // Repeating goals that are open now: they count towards "due today" and sit on the Agenda.
+        val openGoals = goalList.filter { it.mode.repeats && byId[it.commitmentId]?.type == CommitmentType.GOAL }.mapNotNull { g ->
+            (Goals.status(g, goalAggregates[g.id]?.lastDoneAt, today, clock.zone) as? GoalStatus.Open)?.let { g to it }
+        }
         val items = open.map { TodoItem.of(it, clock) }.filter { !it.isDone }
         val byCommitment = items.groupBy { it.todo.commitmentId }
-        val late = items.count { DueLabels.isLate(it.dueAt, it.hasTime, clock) }
-        val dueToday = items.count { !DueLabels.isLate(it.dueAt, it.hasTime, clock) && it.dueAt?.let { d -> day(d) == today } == true }
+        val late = items.count { DueLabels.isLate(it.dueAt, it.hasTime, clock) } + openGoals.count { it.second.overdueDays > 0 }
+        val dueToday = items.count { !DueLabels.isLate(it.dueAt, it.hasTime, clock) && it.dueAt?.let { d -> day(d) == today } == true } +
+            openGoals.count { it.second.overdueDays == 0 && it.second.dueDay == today }
         val plannedToday = routineList.filter { Weekdays.isPlanned(it.routine.plannedDays, today) }.map { it.routine.name }
 
         val sentence = buildString {
@@ -183,17 +225,22 @@ class TodayViewModel(
                     }
                     TodayRow(c, detail, null, trailing = p?.open?.takeIf { it > 0 }?.toString())
                 }
+                CommitmentType.GOAL -> {
+                    val s = Goals.summarize(goalsByGroup[c.id].orEmpty(), goalAggregates, today, clock.zone)
+                    TodayRow(c, GoalLabels.summary(s), null, trailing = s.due.takeIf { it > 0 }?.toString())
+                }
                 CommitmentType.STANDARD -> {
                     val mine = byCommitment[c.id].orEmpty()
                     TodayRow(c, todoDetail(mine, today), mine.size)
                 }
             }
         }
-        val byId = list.associateBy { it.id }
+        val goalAgenda = openGoals.map { (g, open) -> GoalAgendaRow(g, byId.getValue(g.commitmentId), Goals.dueAt(open, clock.zone)) }
+            .sortedWith(compareBy({ it.dueAt }, { it.goal.title.lowercase() }))
         val agenda = items.sortedWith(TodoItem.ORDER).mapNotNull { i ->
             byId[i.todo.commitmentId]?.takeIf { it.type == CommitmentType.STANDARD }?.let { AgendaRow(i, it) }
         }
-        return TodayState(sentence, rows, loaded = true, agenda = agenda)
+        return TodayState(sentence, rows, loaded = true, agenda = agenda, goalAgenda = goalAgenda)
     }
 
     private fun day(millis: Long) = Instant.ofEpochMilli(millis).atZone(clock.zone).toLocalDate()
@@ -239,6 +286,7 @@ fun TodayScreen(
     onOpenCommitment: (String) -> Unit,
     onOpenCollection: (String) -> Unit,
     onOpenList: (String) -> Unit,
+    onOpenGoal: (String) -> Unit,
     onOpenRoutine: (String) -> Unit,
     onOpenLive: () -> Unit,
     modifier: Modifier = Modifier,
@@ -300,6 +348,7 @@ fun TodayScreen(
         val todoRows = shownRows.filter { it.commitment.type == CommitmentType.STANDARD }
         val collectionRows = shownRows.filter { it.commitment.type == CommitmentType.COLLECTION }
         val listRows = shownRows.filter { it.commitment.type == CommitmentType.LIST }
+        val goalRows = shownRows.filter { it.commitment.type == CommitmentType.GOAL }
 
         fun group(rows: List<TodayRow>) {
             val groupIds = rows.map { it.commitment.id }
@@ -320,6 +369,7 @@ fun TodayScreen(
                         when (row.commitment.type) {
                             CommitmentType.COLLECTION -> onOpenCollection(row.commitment.id)
                             CommitmentType.LIST -> onOpenList(row.commitment.id)
+                            CommitmentType.GOAL -> onOpenGoal(row.commitment.id)
                             else -> onOpenCommitment(row.commitment.id)
                         }
                     },
@@ -346,6 +396,13 @@ fun TodayScreen(
                 GroupHeader("Lists", Modifier.padding(top = Space.xxl))
             }
             group(listRows)
+        }
+        // Goals: repeating goals and numbers to reach; each group says how many are due and achieved.
+        if (goalRows.isNotEmpty()) {
+            item(key = "goals-header") {
+                GroupHeader("Goals", Modifier.padding(top = Space.xxl))
+            }
+            group(goalRows)
         }
         // Collections: standalone trackers, each with how much of it is collected.
         if (collectionRows.isNotEmpty()) {
@@ -375,26 +432,32 @@ private fun GroupHeader(text: String, modifier: Modifier = Modifier) =
  * This week, Later and No date (empty sections hidden). Rows are the shared todo row; the second
  * line names the commitment, tinted toward its colour.
  */
-internal fun LazyListScope.timeSections(rows: List<AgendaRow>, onEdit: (String) -> Unit, onToggle: (String, Boolean) -> Unit) {
+internal fun LazyListScope.timeSections(
+    rows: List<AgendaRow>,
+    goalRows: List<GoalAgendaRow>,
+    onEdit: (String) -> Unit,
+    onToggle: (String, Boolean) -> Unit,
+    onOpenGoal: (String) -> Unit,
+    onTickGoal: (GoalAgendaRow) -> Unit,
+) {
     val clock = Clock.systemDefaultZone()
     val today = LocalDate.now(clock)
     fun day(m: Long) = Instant.ofEpochMilli(m).atZone(clock.zone).toLocalDate()
-    val sections = linkedMapOf<String, MutableList<AgendaRow>>()
-    for (r in rows) {
-        val d = r.item.dueAt
-        val title = when {
-            d == null -> "No date"
-            DueLabels.isLate(d, r.item.hasTime, clock) -> "Overdue"
-            else -> when (ChronoUnit.DAYS.between(today, day(d))) {
-                0L -> "Today"
-                1L -> "Tomorrow"
-                in 2..6 -> "This week"
-                else -> "Later"
-            }
+    fun sectionOf(d: Long?, hasTime: Boolean) = when {
+        d == null -> "No date"
+        DueLabels.isLate(d, hasTime, clock) -> "Overdue"
+        else -> when (ChronoUnit.DAYS.between(today, day(d))) {
+            0L -> "Today"
+            1L -> "Tomorrow"
+            in 2..6 -> "This week"
+            else -> "Later"
         }
-        sections.getOrPut(title) { mutableListOf() } += r
     }
-    if (rows.isEmpty()) {
+    // Todos keep their order; a section's goals follow its todos.
+    val sections = linkedMapOf<String, MutableList<Any>>()
+    for (r in rows) sections.getOrPut(sectionOf(r.item.dueAt, r.item.hasTime)) { mutableListOf() } += r
+    for (g in goalRows) sections.getOrPut(sectionOf(g.dueAt, false)) { mutableListOf() } += g
+    if (rows.isEmpty() && goalRows.isEmpty()) {
         item(key = "time-empty") {
             Text("Nothing open.", style = Commit.type.bodyL, color = Commit.colors.textStrong)
         }
@@ -405,7 +468,21 @@ internal fun LazyListScope.timeSections(rows: List<AgendaRow>, onEdit: (String) 
         item(key = "time-$title") {
             SectionHeading(title, Modifier.padding(top = Space.l, bottom = Space.xs), danger = title == "Overdue")
         }
-        items(list, key = { "time-" + it.item.todo.id }) { r ->
+        items(list, key = { (it as? AgendaRow)?.let { r -> "time-" + r.item.todo.id } ?: ("goal-" + (it as GoalAgendaRow).goal.id) }) { entry ->
+            if (entry is GoalAgendaRow) {
+                TodoRow(
+                    due = DueLabels.open(entry.dueAt, false, clock),
+                    title = entry.goal.title,
+                    checked = false,
+                    onCheckedChange = { onTickGoal(entry) },
+                    onClick = { onOpenGoal(entry.goal.id) },
+                    secondLine = entry.commitment.name + ", " + GoalLabels.repeat(entry.goal),
+                    secondLineColor = lerp(Commit.colors.muted, Color(entry.commitment.color), 0.35f),
+                    modifier = Modifier.animateItem(),
+                )
+                return@items
+            }
+            val r = entry as AgendaRow
             val i = r.item
             val second = listOfNotNull(
                 r.commitment.name,

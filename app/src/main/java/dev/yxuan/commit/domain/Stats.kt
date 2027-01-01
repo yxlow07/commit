@@ -133,6 +133,10 @@ object Stats {
     fun perDay(rows: List<CompletionRow>, zone: ZoneId): Map<LocalDate, Int> =
         rows.groupingBy { it.doneAt.date(zone) }.eachCount()
 
+    /** Events per local day for any list of timestamps (goal entries), for the same heatmap. */
+    fun countByDay(times: List<Long>, zone: ZoneId): Map<LocalDate, Int> =
+        times.groupingBy { it.date(zone) }.eachCount()
+
     /** Flags sessions where the best weight beat every earlier session (the first one is a baseline). */
     fun progress(points: List<ExerciseSessionPoint>): List<ProgressPoint> {
         var best = Double.NEGATIVE_INFINITY

@@ -3,6 +3,7 @@ package dev.yxuan.commit.ui.history
 import dev.yxuan.commit.ui.theme.SquircleShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.yxuan.commit.data.db.dao.CompletionRow
 import dev.yxuan.commit.data.db.dao.ExerciseSessionPoint
+import dev.yxuan.commit.data.db.dao.GoalEntryRow
+import dev.yxuan.commit.domain.Goals
+import dev.yxuan.commit.ui.format.GoalLabels
+import dev.yxuan.commit.ui.goals.GoalEntryDialog
 import dev.yxuan.commit.data.db.dao.SessionSummary
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.ui.text.font.FontWeight
@@ -78,7 +83,7 @@ import kotlin.math.ceil
 /** Weeks in the heatmap (12 columns × 7 rows). */
 private const val HEATMAP_WEEKS = 12
 
-/** History (nav): Tasks and Workouts as text tabs on the title's baseline. */
+/** History (nav): Tasks, Workouts and Goals as text tabs on the title's baseline. */
 @Composable
 fun HistoryScreen(
     onOpenSession: (String) -> Unit,
@@ -94,17 +99,50 @@ fun HistoryScreen(
     var exercise by rememberSaveable { mutableStateOf<String?>(null) }
     var byRoutine by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<SessionSummary?>(null) }
+    val goalEntries by viewModel.goalEntries.collectAsStateWithLifecycle()
+    var goalFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    // The day picked on the goals heatmap, as an ISO date; the log shows only that day.
+    var goalDay by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingEntry by rememberSaveable { mutableStateOf<String?>(null) }
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = ScreenPadding) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 ScreenTitle("History", Modifier.weight(1f))
-                TextTabs(listOf("Tasks", "Workouts"), tab, { tab = it }, style = Commit.type.label, gap = 18.dp, dash = true)
+                TextTabs(listOf("Tasks", "Workouts", "Goals"), tab, { tab = it }, style = Commit.type.label, gap = 18.dp, dash = true)
             }
             Spacer(Modifier.height(Space.l))
         }
-        if (tab == 0) tasks(completions.orEmpty(), filter, { filter = it }, viewModel.clock, onOpenDay)
-        else workouts(points, sessions.orEmpty(), exercise, { exercise = it }, onOpenSession, viewModel.clock, byRoutine, { byRoutine = it }, { deleting = it })
+        when (tab) {
+            0 -> tasks(completions.orEmpty(), filter, { filter = it }, viewModel.clock, onOpenDay)
+            1 -> workouts(points, sessions.orEmpty(), exercise, { exercise = it }, onOpenSession, viewModel.clock, byRoutine, { byRoutine = it }, { deleting = it })
+            else -> goals(
+                goalEntries, goalFilter, { goalFilter = it; goalDay = null },
+                goalDay?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                { day -> goalDay = if (goalDay == day.toString()) null else day.toString() },
+                viewModel.clock, { editingEntry = it },
+            )
+        }
+    }
+
+    editingEntry?.let { id ->
+        val entry = goalEntries.orEmpty().firstOrNull { it.entryId == id }
+        if (entry == null) {
+            editingEntry = null
+        } else {
+            val numeric = entry.amount != null
+            GoalEntryDialog(
+                title = entry.title,
+                numeric = numeric,
+                unit = entry.unit,
+                initialAmount = entry.amount?.let { Goals.amount(it) } ?: "",
+                initialRemarks = entry.remarks ?: "",
+                confirm = "Save",
+                onDismiss = { editingEntry = null },
+                onSave = { amount, remarks -> viewModel.editGoalEntry(entry.entryId, amount, remarks); editingEntry = null },
+                onDelete = { viewModel.deleteGoalEntry(entry.entryId); editingEntry = null },
+            )
+        }
     }
 
     deleting?.let { s ->
@@ -129,7 +167,7 @@ private fun LazyListScope.tasks(rows: List<CompletionRow>, filter: String?, onFi
             }
             Spacer(Modifier.height(Space.m))
         }
-        Heatmap(shown, clock, onOpenDay)
+        Heatmap(Stats.perDay(shown, clock.zone), clock, "Tasks finished per day", "finished", "Tap a day for its recap", onOpenDay)
         Spacer(Modifier.height(Space.section))
     }
     if (shown.isEmpty()) {
@@ -165,22 +203,30 @@ private fun LazyListScope.tasks(rows: List<CompletionRow>, filter: String?, onFi
 }
 
 /**
- * 12 columns (weeks, oldest left) × 7 rows (Mon–Sun), 3 dp gaps, radius 3, five shades. Tapping a
- * day opens its recap (what got done, the workouts, what was missed).
+ * 12 columns (weeks, oldest left) × 7 rows (Mon–Sun), 3 dp gaps, radius 3, five shades, from a count per day.
+ * Tapping a day calls [onOpenDay]: tasks open that day's recap, goals filter the log to it. [selected] outlines
+ * a chosen day. [what] is the noun in the accessibility text ("finished", "logged").
  */
 @Composable
-private fun Heatmap(rows: List<CompletionRow>, clock: Clock, onOpenDay: (LocalDate) -> Unit) {
+private fun Heatmap(
+    counts: Map<LocalDate, Int>,
+    clock: Clock,
+    title: String,
+    what: String,
+    hint: String,
+    onOpenDay: (LocalDate) -> Unit,
+    selected: LocalDate? = null,
+) {
     val c = Commit.colors
     val today = LocalDate.now(clock)
     val thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val start = thisMonday.minusWeeks((HEATMAP_WEEKS - 1).toLong())
-    val counts = Stats.perDay(rows, clock.zone)
     val max = counts.filterKeys { !it.isBefore(start) }.values.maxOrNull() ?: 0
     val thisWeek = counts.filterKeys { !it.isBefore(thisMonday) }.values.sum()
     val shades = c.heat
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(
-            Modifier.semantics { contentDescription = "Tasks finished per day, last $HEATMAP_WEEKS weeks. $thisWeek this week. Tap a day for its recap." },
+            Modifier.semantics { contentDescription = "$title, last $HEATMAP_WEEKS weeks. $thisWeek this week. $hint." },
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             for (dow in 0 until 7) {
@@ -193,10 +239,11 @@ private fun Heatmap(rows: List<CompletionRow>, clock: Clock, onOpenDay: (LocalDa
                         Box(
                             Modifier.weight(1f).aspectRatio(1f).clip(SquircleShape(Commit.shapes.heatCell))
                                 .background(if (future) c.background else shades[level])
+                                .then(if (day == selected) Modifier.border(1.5.dp, c.ink, SquircleShape(Commit.shapes.heatCell)) else Modifier)
                                 .then(
                                     if (future) Modifier
-                                    else Modifier.clickable(onClickLabel = "Open recap") { onOpenDay(day) }
-                                        .semantics { contentDescription = "${DueLabels.date(day)}, $n finished" }
+                                    else Modifier.clickable(onClickLabel = hint) { onOpenDay(day) }
+                                        .semantics { contentDescription = "${DueLabels.date(day)}, $n $what" }
                                 )
                         )
                     }
@@ -205,7 +252,7 @@ private fun Heatmap(rows: List<CompletionRow>, clock: Clock, onOpenDay: (LocalDa
         }
         Row(Modifier.fillMaxWidth()) {
             Text("$HEATMAP_WEEKS weeks ago", style = Commit.type.micro, color = c.muted, modifier = Modifier.weight(1f))
-            Text("Tap a day for its recap", style = Commit.type.micro, color = c.muted, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            Text(hint, style = Commit.type.micro, color = c.muted, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
             Text("This week", style = Commit.type.micro, color = c.muted, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
         }
         // Legend: this week's count, then a Less-to-More gradient through the heatmap's shades.
@@ -214,7 +261,7 @@ private fun Heatmap(rows: List<CompletionRow>, clock: Clock, onOpenDay: (LocalDa
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Lighter squares mean fewer finished, darker mean more" },
+                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Lighter squares mean fewer $what, darker mean more" },
             ) {
                 Text("Less", style = Commit.type.micro, color = c.muted)
                 Box(
@@ -222,6 +269,73 @@ private fun Heatmap(rows: List<CompletionRow>, clock: Clock, onOpenDay: (LocalDa
                         .background(Brush.horizontalGradient(shades))
                 )
                 Text("More", style = Commit.type.micro, color = c.muted)
+            }
+        }
+    }
+}
+
+// ---- Goals ----
+
+/**
+ * Goal entries: a heatmap of entries per day (tap a day to show only that day), a group filter, and the log by day.
+ * Each entry reads "Goal title", "+20 reps" or "100 kg" for numbers, "Group, time" and the remark underneath; tap to edit.
+ */
+private fun LazyListScope.goals(
+    rows: List<GoalEntryRow>?,
+    filter: String?,
+    onFilter: (String?) -> Unit,
+    day: LocalDate?,
+    onDay: (LocalDate) -> Unit,
+    clock: Clock,
+    onEdit: (String) -> Unit,
+) {
+    if (rows == null) return
+    val groups = rows.distinctBy { it.commitmentId }.map { it.commitmentId to it.commitmentName }
+    val inGroup = if (filter == null) rows else rows.filter { it.commitmentId == filter }
+    val shown = if (day == null) inGroup else inGroup.filter { it.doneAt.day(clock) == day }
+    item {
+        if (groups.size > 1) {
+            val names = listOf("All") + groups.map { it.second }
+            val index = if (filter == null) 0 else groups.indexOfFirst { it.first == filter } + 1
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                TextTabs(names, index, { i -> onFilter(if (i == 0) null else groups[i - 1].first) }, style = Commit.type.label, gap = 18.dp)
+            }
+            Spacer(Modifier.height(Space.m))
+        }
+        Heatmap(Stats.countByDay(inGroup.map { it.doneAt }, clock.zone), clock, "Goal entries per day", "logged", "Tap a day to filter", onDay, selected = day)
+        Spacer(Modifier.height(Space.section))
+    }
+    if (shown.isEmpty()) {
+        item {
+            Text(
+                if (rows.isEmpty()) "No goal entries yet. Tick a goal or log a number." else "Nothing logged on this day.",
+                style = Commit.type.body, color = Commit.colors.textStrong,
+            )
+        }
+        return
+    }
+    shown.sortedByDescending { it.doneAt }.groupBy { it.doneAt.day(clock) }.entries.forEachIndexed { i, (d, list) ->
+        item(key = "g$d") { SectionHeading(dayHeading(d, clock), Modifier.padding(top = if (i == 0) Space.m else Space.xxxl, bottom = Space.xs)) }
+        items(list, key = { "ge-" + it.entryId }) { r ->
+            val amount = GoalLabels.entry(r.mode, r.amount, r.unit)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = Space.rowWidget).clickable(onClickLabel = "Edit entry") { onEdit(r.entryId) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Three lines with air between them: what it was, where and when, then the remark set apart underneath.
+                Column(Modifier.weight(1f).padding(vertical = Space.m), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(r.title, style = Commit.type.body, color = Commit.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${r.commitmentName}, ${time(r.doneAt, clock)}", style = Commit.type.meta.tnum(), color = Commit.colors.muted)
+                    if (!r.remarks.isNullOrBlank()) {
+                        Text(
+                            r.remarks, style = Commit.type.meta, color = Commit.colors.textStrong, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+                if (amount != null) {
+                    Text(amount, style = Commit.type.body.tnum(), color = Commit.colors.ink, modifier = Modifier.padding(start = Space.m))
+                }
             }
         }
     }

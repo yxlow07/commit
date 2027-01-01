@@ -20,6 +20,14 @@ class StatsTest {
         CompletionRow(id, todo, todo, commitment, commitment.replaceFirstChar(Char::uppercase), 0, done, due, hasTime, interval)
 
     @Test
+    fun countByDayGroupsTimestampsByLocalDay() {
+        val zone = ZoneId.of("UTC")
+        fun at(d: Int, h: Int) = LocalDateTime.of(2026, 11, d, h, 0).atZone(zone).toInstant().toEpochMilli()
+        val counts = Stats.countByDay(listOf(at(3, 8), at(3, 23), at(4, 0)), zone)
+        assertEquals(mapOf(LocalDate.of(2026, 11, 3) to 2, LocalDate.of(2026, 11, 4) to 1), counts)
+    }
+
+    @Test
     fun oneOffOnTimeAndLate() {
         val rows = listOf(
             row("a", "Essay", millis(18, 23), due = millis(18)), // date-only, done same day: on time

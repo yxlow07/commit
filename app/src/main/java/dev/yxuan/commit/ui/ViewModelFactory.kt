@@ -26,7 +26,7 @@ private val CreationExtras.container: AppContainer
 
 /** Builds every screen ViewModel from the [AppContainer]. */
 val AppViewModelFactory: ViewModelProvider.Factory = viewModelFactory {
-    initializer { TodayViewModel(container.commitmentRepository, container.todoRepository, container.routineRepository, container.collectionRepository, container.listRepository, container.clock) }
+    initializer { TodayViewModel(container.commitmentRepository, container.todoRepository, container.routineRepository, container.collectionRepository, container.listRepository, container.goalRepository, container.clock) }
     initializer {
         CommitmentDetailViewModel(createSavedStateHandle(), container.commitmentRepository, container.todoRepository)
     }
@@ -39,11 +39,17 @@ val AppViewModelFactory: ViewModelProvider.Factory = viewModelFactory {
     initializer { SettingsViewModel(container.settingsRepository, container.themeRepository, container.commitmentRepository) }
     initializer { ThemeViewModel(container.themeRepository) }
     initializer { ArchivedViewModel(container.commitmentRepository) }
-    initializer { HistoryViewModel(container.historyRepository, container.clock) }
+    initializer { HistoryViewModel(container.historyRepository, container.goalRepository, container.clock) }
     initializer { SessionDetailViewModel(createSavedStateHandle(), container.historyRepository) }
     initializer { RecapViewModel(createSavedStateHandle(), container.recapRepository) }
     initializer {
         dev.yxuan.commit.ui.lists.ListViewModel(createSavedStateHandle(), container.commitmentRepository, container.listRepository)
+    }
+    initializer {
+        dev.yxuan.commit.ui.goals.GoalsViewModel(createSavedStateHandle(), container.commitmentRepository, container.goalRepository)
+    }
+    initializer {
+        dev.yxuan.commit.ui.goals.GoalDetailViewModel(createSavedStateHandle(), container.commitmentRepository, container.goalRepository)
     }
     initializer {
         dev.yxuan.commit.ui.collection.CollectionViewModel(createSavedStateHandle(), container.commitmentRepository, container.collectionRepository, container.collectionPhotos)

@@ -81,12 +81,13 @@ fun CommitmentDialog(
     var type by rememberSaveable { mutableStateOf(initial?.type ?: CommitmentType.STANDARD) }
     // Until it's touched, a new commitment's switch follows the type picked.
     var widgetChoice by rememberSaveable { mutableStateOf(initial?.showInWidget) }
-    val showInWidget = widgetChoice ?: type.onWidgetByDefault
+    val showInWidget = type != CommitmentType.GOAL && (widgetChoice ?: type.onWidgetByDefault) // goals have no widget tab
 
     CommitDialog(
         title = when (initial?.type ?: type) {
             CommitmentType.COLLECTION -> if (initial == null) "New collection" else "Edit collection"
             CommitmentType.LIST -> if (initial == null) "New list" else "Edit list"
+            CommitmentType.GOAL -> if (initial == null) "New goals group" else "Edit goals group"
             CommitmentType.WORKOUT -> if (initial == null) "New workout" else "Edit workout"
             CommitmentType.STANDARD -> if (initial == null) "New commitment" else "Edit commitment"
         },
@@ -102,6 +103,7 @@ fun CommitmentDialog(
                 if (initial != null) "Save" else when (type) {
                     CommitmentType.COLLECTION -> "Add collection"
                     CommitmentType.LIST -> "Add list"
+                    CommitmentType.GOAL -> "Add goals"
                     CommitmentType.WORKOUT -> "Add workout"
                     CommitmentType.STANDARD -> "Add commitment"
                 },
@@ -119,10 +121,10 @@ fun CommitmentDialog(
         if (initial == null) {
             Column {
                 FieldLabel("Type")
-                SegmentedControl(CommitmentType.entries, type, { type = it }, label = { when (it) { CommitmentType.STANDARD -> "Todos"; CommitmentType.WORKOUT -> "Workout"; CommitmentType.COLLECTION -> "Collection"; CommitmentType.LIST -> "List" } })
+                SegmentedControl(CommitmentType.entries, type, { type = it }, label = { when (it) { CommitmentType.STANDARD -> "Todos"; CommitmentType.WORKOUT -> "Workout"; CommitmentType.COLLECTION -> "Collection"; CommitmentType.LIST -> "List"; CommitmentType.GOAL -> "Goals" } }, scrollable = true)
             }
         }
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (type != CommitmentType.GOAL) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Show on widget", style = Commit.type.body, color = c.ink, modifier = Modifier.weight(1f))
             CommitSwitch(showInWidget, { widgetChoice = it })
         }

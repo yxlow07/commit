@@ -165,7 +165,7 @@ class SyncEngine(
         val TABLES = listOf(
             "commitments", "todos", "completions", "routines", "exercises",
             "workout_sessions", "workout_sets", "active_workout", "collection_groups", "collection_items", "list_items",
-            "themes", "settings",
+            "goals", "goal_entries", "themes", "settings",
         )
         private val PHONE_ONLY_COLUMNS = setOf("dirty", "photo_dirty")
         const val PUSH_BATCH = 200
