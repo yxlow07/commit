@@ -9,7 +9,7 @@ import dev.yxuan.commit.data.db.entity.GoalMode
 import kotlinx.coroutines.flow.Flow
 
 /** What a goal's entries add up to: when it was last done, the sum and highest amount, and how many there are. */
-data class GoalAggregate(val goalId: String, val lastDoneAt: Long?, val total: Double?, val best: Double?, val entries: Int)
+data class GoalAggregate(val goalId: String, val lastDoneAt: Long?, val total: Double?, val best: Double?, val entries: Int, val lowest: Double? = null)
 
 /** One entry with its goal and group, for the History log. */
 data class GoalEntryRow(
@@ -45,7 +45,7 @@ interface GoalDao {
     suspend fun getGoal(id: String): GoalEntity?
 
     @Query(
-        "SELECT goal_id AS goalId, MAX(done_at) AS lastDoneAt, SUM(amount) AS total, MAX(amount) AS best, COUNT(*) AS entries " +
+        "SELECT goal_id AS goalId, MAX(done_at) AS lastDoneAt, SUM(amount) AS total, MAX(amount) AS best, COUNT(*) AS entries, MIN(amount) AS lowest " +
             "FROM goal_entries WHERE deleted = 0 GROUP BY goal_id"
     )
     fun observeAggregates(): Flow<List<GoalAggregate>>
@@ -56,6 +56,13 @@ interface GoalDao {
             "WHERE g.commitment_id = :commitmentId AND g.deleted = 0 AND e.deleted = 0 ORDER BY e.done_at, e.id"
     )
     fun observeGroupEntries(commitmentId: String): Flow<List<GoalEntryEntity>>
+
+    /** Entries of the goals that reset (weekly or monthly): their value needs the entries of the current period. */
+    @Query(
+        "SELECT e.* FROM goal_entries e JOIN goals g ON g.id = e.goal_id " +
+            "WHERE e.deleted = 0 AND g.deleted = 0 AND g.period IS NOT NULL"
+    )
+    fun observePeriodEntries(): Flow<List<GoalEntryEntity>>
 
     @Query("SELECT * FROM goals WHERE id = :id AND deleted = 0")
     fun observeGoal(id: String): Flow<GoalEntity?>

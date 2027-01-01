@@ -15,6 +15,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import dev.yxuan.commit.data.db.entity.GoalEntity
 import dev.yxuan.commit.data.db.entity.GoalMode
+import dev.yxuan.commit.data.db.entity.GoalPeriod
 import dev.yxuan.commit.domain.Goals
 import dev.yxuan.commit.ui.components.CommitDialog
 import dev.yxuan.commit.ui.components.CommitTextField
@@ -25,18 +26,22 @@ import dev.yxuan.commit.ui.components.RichTextField
 import dev.yxuan.commit.ui.components.SegmentedControl
 import dev.yxuan.commit.ui.components.TextAction
 
-private enum class GoalKind { REPEATS, TOTAL, BEST }
+private enum class GoalKind { REPEATS, ONCE, TOTAL, BEST }
+
+/** The "Resets" choice of a number goal. */
+private enum class ResetChoice(val period: GoalPeriod?) { NEVER(null), WEEKLY(GoalPeriod.WEEKLY), MONTHLY(GoalPeriod.MONTHLY) }
 
 /**
  * Add or edit a goal: title, description and how it is tracked. Repeats (once a week, once a month, or some days
- * after it was last done), Total (amounts add up: push-ups, wins) or Best (the highest value counts: bench kg).
+ * after it was last done), One-off (done once, like meeting someone), Total (amounts add up: push-ups, wins) or Best (the highest value counts, or the lowest if lower is better: bench kg, a 5k time).
+ * Total and Best can reset every week or month (save 300 a month): each period then starts from zero and is kept as history.
  * Total and Best take a unit and an optional target.
  */
 @Composable
 internal fun GoalDialog(
     goal: GoalEntity?,
     onDismiss: () -> Unit,
-    onSave: (title: String, description: String, mode: GoalMode, repeatDays: Int?, unit: String?, target: Double?) -> Unit,
+    onSave: (title: String, description: String, mode: GoalMode, repeatDays: Int?, unit: String?, target: Double?, period: String?) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
     var title by rememberSaveable { mutableStateOf(goal?.title ?: "") }
@@ -44,12 +49,15 @@ internal fun GoalDialog(
     var kind by rememberSaveable {
         mutableStateOf(
             when (goal?.mode) {
+                GoalMode.ONCE -> GoalKind.ONCE
                 GoalMode.TOTAL -> GoalKind.TOTAL
-                GoalMode.BEST -> GoalKind.BEST
+                GoalMode.BEST, GoalMode.LOWEST -> GoalKind.BEST
                 else -> GoalKind.REPEATS
             }
         )
     }
+    var reset by rememberSaveable { mutableStateOf(ResetChoice.entries.firstOrNull { it.period == goal?.resets } ?: ResetChoice.NEVER) }
+    var lowerBetter by rememberSaveable { mutableStateOf(goal?.mode == GoalMode.LOWEST) }
     var repeat by rememberSaveable { mutableStateOf(goal?.mode?.takeIf { it.repeats } ?: GoalMode.WEEKLY) }
     var days by rememberSaveable { mutableStateOf((goal?.repeatDays ?: 3).toString()) }
     var unit by rememberSaveable { mutableStateOf(goal?.unit ?: "") }
@@ -57,8 +65,9 @@ internal fun GoalDialog(
 
     val mode = when (kind) {
         GoalKind.REPEATS -> repeat
+        GoalKind.ONCE -> GoalMode.ONCE
         GoalKind.TOTAL -> GoalMode.TOTAL
-        GoalKind.BEST -> GoalMode.BEST
+        GoalKind.BEST -> if (lowerBetter) GoalMode.LOWEST else GoalMode.BEST
     }
     val daysValue = days.trim().toIntOrNull()?.takeIf { it >= 1 }
     val targetValue = Goals.parseAmount(target)?.takeIf { it > 0 }
@@ -75,7 +84,7 @@ internal fun GoalDialog(
             TextAction("Cancel", onClick = onDismiss)
             PrimaryButton(
                 if (goal == null) "Add" else "Save",
-                onClick = { onSave(title, description, mode, daysValue, unit, targetValue) },
+                onClick = { onSave(title, description, mode, daysValue, unit, targetValue, reset.period?.key) },
                 enabled = valid,
             )
         },
@@ -88,7 +97,7 @@ internal fun GoalDialog(
             FieldLabel("Track it as")
             SegmentedControl(
                 GoalKind.entries, kind, { kind = it },
-                label = { when (it) { GoalKind.REPEATS -> "Repeats"; GoalKind.TOTAL -> "Total"; GoalKind.BEST -> "Best" } },
+                label = { when (it) { GoalKind.REPEATS -> "Repeats"; GoalKind.ONCE -> "One-off"; GoalKind.TOTAL -> "Total"; GoalKind.BEST -> "Best" } },
             )
         }
         when (kind) {
@@ -107,7 +116,18 @@ internal fun GoalDialog(
                     )
                 }
             }
+            GoalKind.ONCE -> Unit
             else -> {
+                if (kind == GoalKind.BEST) {
+                    Column {
+                        FieldLabel("Better is")
+                        SegmentedControl(listOf(false, true), lowerBetter, { lowerBetter = it }, label = { if (it) "Lower" else "Higher" })
+                    }
+                }
+                Column {
+                    FieldLabel("Resets")
+                    SegmentedControl(ResetChoice.entries, reset, { reset = it }, label = { when (it) { ResetChoice.NEVER -> "Never"; ResetChoice.WEEKLY -> "Weekly"; ResetChoice.MONTHLY -> "Monthly" } })
+                }
                 Row(Modifier.fillMaxWidth()) {
                     CommitTextField(
                         value = target, onValueChange = { target = it }, label = "Target", placeholder = "Optional",
@@ -116,7 +136,7 @@ internal fun GoalDialog(
                     )
                     Spacer(Modifier.weight(0.08f))
                     CommitTextField(
-                        value = unit, onValueChange = { unit = it }, label = "Unit", placeholder = if (kind == GoalKind.BEST) "kg" else "reps",
+                        value = unit, onValueChange = { unit = it }, label = "Unit", placeholder = if (kind == GoalKind.BEST) (if (lowerBetter) "min" else "kg") else "reps",
                         modifier = Modifier.weight(1f),
                     )
                 }

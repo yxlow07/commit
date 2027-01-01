@@ -61,7 +61,7 @@ import kotlinx.coroutines.Dispatchers
         GoalEntity::class,
         GoalEntryEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // M4: phone-only active_workout table
@@ -74,6 +74,7 @@ import kotlinx.coroutines.Dispatchers
         AutoMigration(from = 8, to = 9), // Lists: list_items
         AutoMigration(from = 9, to = 10), // routines.icon
         AutoMigration(from = 11, to = 12), // Goals: goals, goal_entries
+        AutoMigration(from = 12, to = 13), // goals.period: number goals that reset weekly or monthly
     ],
 )
 @ColumnTypeConverters(Converters::class)

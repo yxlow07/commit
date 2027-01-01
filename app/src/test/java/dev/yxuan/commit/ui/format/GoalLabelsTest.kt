@@ -1,6 +1,8 @@
 package dev.yxuan.commit.ui.format
 
+import dev.yxuan.commit.data.db.entity.GoalEntity
 import dev.yxuan.commit.data.db.entity.GoalMode
+import dev.yxuan.commit.domain.GoalStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -34,5 +36,15 @@ class GoalLabelsTest {
         assertEquals("+20 reps", GoalLabels.entry(GoalMode.TOTAL, 20.0, "reps"))
         assertEquals("100 kg", GoalLabels.entry(GoalMode.BEST, 100.0, "kg"))
         assertNull(GoalLabels.entry(GoalMode.WEEKLY, null, null))
+    }
+
+    @Test
+    fun oneOffLabels() {
+        val goal = GoalEntity(id = "g", updatedAt = 0, commitmentId = "c", title = "Meet Sam", mode = GoalMode.ONCE, sortOrder = 0)
+        val today = LocalDate.of(2026, 11, 18)
+        assertEquals("One-off", GoalLabels.repeat(goal))
+        assertEquals("Not done yet", GoalLabels.status(goal, GoalStatus.Undated, today, Locale.UK))
+        assertEquals("Done 5 Nov", GoalLabels.status(goal, GoalStatus.Finished(LocalDate.of(2026, 11, 5)), today, Locale.UK))
+        assertEquals("Done 5 Jan 2026", GoalLabels.status(goal, GoalStatus.Finished(LocalDate.of(2026, 1, 5)), LocalDate.of(2027, 1, 1), Locale.UK))
     }
 }

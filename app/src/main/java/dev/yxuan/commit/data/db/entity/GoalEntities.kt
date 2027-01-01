@@ -7,14 +7,30 @@ import androidx.room3.PrimaryKey
 
 /**
  * How a goal is tracked. WEEKLY, MONTHLY and INTERVAL repeat: done once per calendar week or month, or
- * again N days after the last time. TOTAL adds up amounts (push-ups, wins); BEST keeps the highest value
- * (bench kg). TOTAL and BEST have a [GoalEntity.unit] and an optional [GoalEntity.target].
+ * again N days after the last time. ONCE is a one-off: done once (meet someone, finish a course) and then finished for
+ * good. TOTAL adds up amounts (push-ups, wins); BEST keeps the highest value
+ * (bench kg); LOWEST is BEST where lower wins (a 5k time). The numeric modes have a [GoalEntity.unit] and an optional [GoalEntity.target].
  */
 enum class GoalMode {
-    WEEKLY, MONTHLY, INTERVAL, TOTAL, BEST;
+    WEEKLY, MONTHLY, INTERVAL, ONCE, TOTAL, BEST, LOWEST;
 
     val repeats: Boolean get() = this == WEEKLY || this == MONTHLY || this == INTERVAL
-    val isNumeric: Boolean get() = this == TOTAL || this == BEST
+    val isNumeric: Boolean get() = this == TOTAL || this == BEST || this == LOWEST
+
+    /** BEST and LOWEST keep one value: the highest, or for a time or a weight to lose, the lowest. */
+    val keepsBest: Boolean get() = this == BEST || this == LOWEST
+
+    /** Goals that are ticked off (with remarks) rather than given an amount: the repeating ones and ONCE. */
+    val ticks: Boolean get() = !isNumeric
+}
+
+/** How often a number goal starts again from zero: each calendar week (Monday to Sunday) or month. */
+enum class GoalPeriod(val key: String) {
+    WEEKLY("weekly"), MONTHLY("monthly");
+
+    companion object {
+        fun of(key: String?): GoalPeriod? = entries.firstOrNull { it.key == key }
+    }
 }
 
 /** One goal in a goals group (a commitment of type GOAL). Progress comes from its [GoalEntryEntity] rows. */
@@ -40,8 +56,13 @@ data class GoalEntity(
     val unit: String? = null,
     /** For TOTAL and BEST: the value that counts as achieved; null when there is no target. */
     val target: Double? = null,
+    /** For the numeric modes: "weekly" or "monthly" when the value starts again each period (save 300 a month); null never resets. See [resets]. */
+    val period: String? = null,
     @ColumnInfo(name = "sort_order") val sortOrder: Int,
-)
+) {
+    /** When this goal's value starts again, or null: only the numeric modes reset. */
+    val resets: GoalPeriod? get() = if (mode.isNumeric) GoalPeriod.of(period) else null
+}
 
 /**
  * One time a goal was done or logged: a tick for a repeating goal (no [amount]), an amount added for a

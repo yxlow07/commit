@@ -11,6 +11,7 @@ import dev.yxuan.commit.ui.workout.rememberWorkoutSections
 import dev.yxuan.commit.ui.components.SectionHeading
 import dev.yxuan.commit.ui.components.TodoRow
 import androidx.compose.foundation.lazy.LazyListScope
+import dev.yxuan.commit.ui.components.Glyph
 import dev.yxuan.commit.ui.components.GlyphIcon
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
@@ -109,7 +110,7 @@ data class TodayRow(val commitment: CommitmentEntity, val detail: String, val co
 data class AgendaRow(val item: TodoItem, val commitment: CommitmentEntity)
 
 /** An open repeating goal in the time view: [dueAt] is the start of its due day, so it sorts and sections like a date-only todo. */
-data class GoalAgendaRow(val goal: GoalEntity, val commitment: CommitmentEntity, val dueAt: Long)
+data class GoalAgendaRow(val goal: GoalEntity, val commitment: CommitmentEntity, val dueAt: Long?)
 
 data class TodayState(
     val summary: String,
@@ -142,10 +143,10 @@ class TodayViewModel(
         lists.observeProgress(),
     ) { list, open, routineList, progress, listProgress -> Sources(list, open, routineList, progress, listProgress) }
 
-    val state: StateFlow<TodayState> = combine(sources, goals.observeActive(), goals.observeAggregates()) { s, goalList, aggregates ->
+    val state: StateFlow<TodayState> = combine(sources, goals.observeActive(), goals.observeAggregates(), goals.observePeriodEntries()) { s, goalList, aggregates, periodEntries ->
         build(
             s.list, s.open, s.routines, s.progress.associateBy { it.commitmentId }, s.listProgress.associateBy { it.commitmentId },
-            goalList, aggregates.associateBy { it.goalId },
+            goalList, aggregates.associateBy { it.goalId }, periodEntries.groupBy { it.goalId },
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayState("", emptyList(), loaded = false))
@@ -175,14 +176,17 @@ class TodayViewModel(
         listProgress: Map<String, dev.yxuan.commit.data.db.dao.ListProgress>,
         goalList: List<GoalEntity>,
         goalAggregates: Map<String, dev.yxuan.commit.data.db.dao.GoalAggregate>,
+        periodEntries: Map<String, List<dev.yxuan.commit.data.db.entity.GoalEntryEntity>>,
     ): TodayState {
         val today = LocalDate.now(clock)
         val goalsByGroup = goalList.groupBy { it.commitmentId }
         val byId = list.associateBy { it.id }
         // Repeating goals that are open now: they count towards "due today" and sit on the Agenda.
-        val openGoals = goalList.filter { it.mode.repeats && byId[it.commitmentId]?.type == CommitmentType.GOAL }.mapNotNull { g ->
-            (Goals.status(g, goalAggregates[g.id]?.lastDoneAt, today, clock.zone) as? GoalStatus.Open)?.let { g to it }
-        }
+        val tickGoals = goalList.filter { it.mode.ticks && byId[it.commitmentId]?.type == CommitmentType.GOAL }
+            .map { g -> g to Goals.status(g, goalAggregates[g.id]?.lastDoneAt, today, clock.zone) }
+        val openGoals = tickGoals.mapNotNull { (g, s) -> (s as? GoalStatus.Open)?.let { g to it } }
+        // One-off goals not done yet have no day: they sit under "No date".
+        val undatedGoals = tickGoals.filter { it.second is GoalStatus.Undated }.map { it.first }
         val items = open.map { TodoItem.of(it, clock) }.filter { !it.isDone }
         val byCommitment = items.groupBy { it.todo.commitmentId }
         val late = items.count { DueLabels.isLate(it.dueAt, it.hasTime, clock) } + openGoals.count { it.second.overdueDays > 0 }
@@ -226,7 +230,7 @@ class TodayViewModel(
                     TodayRow(c, detail, null, trailing = p?.open?.takeIf { it > 0 }?.toString())
                 }
                 CommitmentType.GOAL -> {
-                    val s = Goals.summarize(goalsByGroup[c.id].orEmpty(), goalAggregates, today, clock.zone)
+                    val s = Goals.summarize(goalsByGroup[c.id].orEmpty(), goalAggregates, today, clock.zone, periodEntries)
                     TodayRow(c, GoalLabels.summary(s), null, trailing = s.due.takeIf { it > 0 }?.toString())
                 }
                 CommitmentType.STANDARD -> {
@@ -235,8 +239,9 @@ class TodayViewModel(
                 }
             }
         }
-        val goalAgenda = openGoals.map { (g, open) -> GoalAgendaRow(g, byId.getValue(g.commitmentId), Goals.dueAt(open, clock.zone)) }
-            .sortedWith(compareBy({ it.dueAt }, { it.goal.title.lowercase() }))
+        val goalAgenda = (openGoals.map { (g, open) -> GoalAgendaRow(g, byId.getValue(g.commitmentId), Goals.dueAt(open, clock.zone)) } +
+            undatedGoals.map { g -> GoalAgendaRow(g, byId.getValue(g.commitmentId), null) })
+            .sortedWith(compareBy({ it.dueAt ?: Long.MAX_VALUE }, { it.goal.title.lowercase() }))
         val agenda = items.sortedWith(TodoItem.ORDER).mapNotNull { i ->
             byId[i.todo.commitmentId]?.takeIf { it.type == CommitmentType.STANDARD }?.let { AgendaRow(i, it) }
         }
@@ -298,6 +303,8 @@ fun TodayScreen(
     val c = Commit.colors
     val t = Commit.type
     var creating by remember { mutableStateOf(startCreating) }
+    // The + beside a section heading: a new commitment of that type, without the Type picker.
+    var creatingIn by remember { mutableStateOf<CommitmentType?>(null) }
     val today = LocalDate.now()
 
     // Commitments and routines reorder by dragging their grip, or holding the row.
@@ -385,7 +392,7 @@ fun TodayScreen(
 
         if (state.rows.isNotEmpty()) {
             item(key = "commitments-header") {
-                GroupHeader("Commitments")
+                GroupHeader("Commitments", addLabel = "New commitment", onAdd = { creatingIn = CommitmentType.STANDARD })
             }
             group(todoRows)
         }
@@ -393,21 +400,21 @@ fun TodayScreen(
         // Lists: undated, app-only; each with how many entries are still open.
         if (listRows.isNotEmpty()) {
             item(key = "lists-header") {
-                GroupHeader("Lists", Modifier.padding(top = Space.xxl))
+                GroupHeader("Lists", Modifier.padding(top = Space.xxl), addLabel = "New list", onAdd = { creatingIn = CommitmentType.LIST })
             }
             group(listRows)
         }
         // Goals: repeating goals and numbers to reach; each group says how many are due and achieved.
         if (goalRows.isNotEmpty()) {
             item(key = "goals-header") {
-                GroupHeader("Goals", Modifier.padding(top = Space.xxl))
+                GroupHeader("Goals", Modifier.padding(top = Space.xxl), addLabel = "New goals group", onAdd = { creatingIn = CommitmentType.GOAL })
             }
             group(goalRows)
         }
         // Collections: standalone trackers, each with how much of it is collected.
         if (collectionRows.isNotEmpty()) {
             item(key = "collections-header") {
-                GroupHeader("Collections", Modifier.padding(top = Space.xxl))
+                GroupHeader("Collections", Modifier.padding(top = Space.xxl), addLabel = "New collection", onAdd = { creatingIn = CommitmentType.COLLECTION })
             }
             group(collectionRows)
         }
@@ -420,12 +427,22 @@ fun TodayScreen(
             onSave = { name, type, color, show -> viewModel.create(name, type, color, show); creating = false },
         )
     }
+    creatingIn?.let { type ->
+        CommitmentDialog(
+            initial = null,
+            fixedType = type,
+            onDismiss = { creatingIn = null },
+            onSave = { name, t, color, show -> viewModel.create(name, t, color, show); creatingIn = null },
+        )
+    }
 }
 
-/** A section's name, as tall as the workout headings that carry a pencil, so the spacing matches. */
+/** A section's name, as tall as the workout headings that carry a pencil, so the spacing matches. With [onAdd] it carries a + that adds to this section. */
 @Composable
-private fun GroupHeader(text: String, modifier: Modifier = Modifier) =
-    SectionHeader(text, modifier.heightIn(min = 44.dp)) {}
+private fun GroupHeader(text: String, modifier: Modifier = Modifier, addLabel: String? = null, onAdd: (() -> Unit)? = null) {
+    if (addLabel != null && onAdd != null) SectionHeader(text, Glyph.Plus, addLabel, onAdd, modifier.heightIn(min = 44.dp))
+    else SectionHeader(text, modifier.heightIn(min = 44.dp)) {}
+}
 
 /**
  * The Agenda: every open todo across commitments in due order, under Overdue, Today, Tomorrow,

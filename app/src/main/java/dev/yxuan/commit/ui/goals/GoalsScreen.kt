@@ -97,8 +97,8 @@ class GoalsViewModel(
     val entries: StateFlow<List<GoalEntryEntity>> =
         repo.observeGroupEntries(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun save(goalId: String?, title: String, description: String, mode: GoalMode, repeatDays: Int?, unit: String?, target: Double?) =
-        launch { repo.save(goalId, id, title, description, mode, repeatDays, unit, target) }
+    fun save(goalId: String?, title: String, description: String, mode: GoalMode, repeatDays: Int?, unit: String?, target: Double?, period: String?) =
+        launch { repo.save(goalId, id, title, description, mode, repeatDays, unit, target, period) }
 
     fun log(goalId: String, amount: Double?, remarks: String) = launch { repo.log(goalId, amount, remarks) }
     fun undoLast(goalId: String) = launch { repo.undoLast(goalId) }
@@ -146,7 +146,7 @@ fun GoalsScreen(onBack: () -> Unit, onOpenGoal: (String) -> Unit, viewModel: Goa
     val save: (List<String>) -> Unit = { viewModel.reorder(it) }
     val today = LocalDate.now(clock)
     val byGoal = entries.groupBy { it.goalId }
-    val summary = Goals.summarize(all, byGoal.mapValues { (id, list) -> Goals.aggregate(id, list) }, today, clock.zone)
+    val summary = Goals.summarize(all, byGoal.mapValues { (id, list) -> Goals.aggregate(id, list) }, today, clock.zone, byGoal)
 
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 120.dp)) {
@@ -212,8 +212,8 @@ fun GoalsScreen(onBack: () -> Unit, onOpenGoal: (String) -> Unit, viewModel: Goa
             GoalDialog(
                 goal = goal,
                 onDismiss = { editing = null },
-                onSave = { title, description, mode, days, unit, target ->
-                    viewModel.save(goal?.id, title, description, mode, days, unit, target)
+                onSave = { title, description, mode, days, unit, target, period ->
+                    viewModel.save(goal?.id, title, description, mode, days, unit, target, period)
                     editing = null
                 },
                 onDelete = goal?.let { { viewModel.delete(it.id); editing = null } },
@@ -226,14 +226,14 @@ fun GoalsScreen(onBack: () -> Unit, onOpenGoal: (String) -> Unit, viewModel: Goa
         if (goal == null) {
             logging = null
         } else {
-            val progress = if (goal.mode.isNumeric) Goals.progress(goal, byGoal[id].orEmpty()) else null
+            val progress = if (goal.mode.isNumeric) Goals.progress(goal, byGoal[id].orEmpty(), today, clock.zone) else null
             GoalEntryDialog(
                 title = if (goal.mode.isNumeric) "Log ${goal.title}" else "Done: ${goal.title}",
                 numeric = goal.mode.isNumeric,
                 unit = goal.unit,
                 initialAmount = when {
                     goal.mode == GoalMode.TOTAL -> "1"
-                    goal.mode == GoalMode.BEST && progress != null && progress.value > 0 -> Goals.amount(progress.value)
+                    goal.mode.keepsBest && progress != null && progress.value > 0 -> Goals.amount(progress.value)
                     else -> ""
                 },
                 initialRemarks = "",
@@ -272,9 +272,9 @@ private fun GoalRow(
     val tint = lerp(c.muted, accent, 0.35f)
     Row(modifier.fillMaxWidth().heightIn(min = Space.rowApp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).heightIn(min = Space.rowApp).clickable(onClick = onClick).padding(vertical = 6.dp), verticalArrangement = Arrangement.Center) {
-            if (goal.mode.repeats) {
+            if (goal.mode.ticks) {
                 val status = Goals.status(goal, entries.maxOfOrNull { it.doneAt }, today, zone)
-                val done = status is GoalStatus.Done
+                val done = status is GoalStatus.Done || status is GoalStatus.Finished
                 Text(goal.title, style = t.body, color = if (done) c.muted else c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val overdue = status is GoalStatus.Open && status.overdueDays > 0
                 Text(
@@ -282,17 +282,17 @@ private fun GoalRow(
                     style = t.meta, color = if (overdue) c.danger else tint, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             } else {
-                val progress = Goals.progress(goal, entries)
+                val progress = Goals.progress(goal, entries, today, zone)
                 Text(goal.title, style = t.body, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    GoalLabels.progress(goal, progress) + (progress.achievedAt?.let { ", " + GoalLabels.achieved(it, zone).replaceFirstChar { ch -> ch.lowercase() } } ?: ""),
+                    GoalLabels.progressLine(goal, progress) + (progress.achievedAt?.let { ", " + GoalLabels.achieved(it, zone).replaceFirstChar { ch -> ch.lowercase() } } ?: ""),
                     style = t.meta, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 progress.fraction?.let { ProgressBar(it, accent, Modifier.padding(top = 6.dp, end = Space.m)) }
             }
         }
-        if (goal.mode.repeats) {
-            val done = Goals.status(goal, entries.maxOfOrNull { it.doneAt }, today, zone) is GoalStatus.Done
+        if (goal.mode.ticks) {
+            val done = Goals.status(goal, entries.maxOfOrNull { it.doneAt }, today, zone).let { it is GoalStatus.Done || it is GoalStatus.Finished }
             CommitCheckbox(done, onTick, goal.title, Modifier.offset(x = 10.dp))
         } else {
             TextAction("Log", onClick = onLog, color = accent)
