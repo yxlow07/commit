@@ -16,9 +16,9 @@ export const PAGES = [
   { href: "/settings", label: "Settings" },
 ] as const;
 
-/** Where a commitment's page is: todos and workouts at /c, collections and lists on their own pages. */
+/** Where a commitment's page is: todos and workouts at /c, collections, lists and goals on their own pages. */
 export function commitmentHref(c: Pick<Commitment, "id" | "type">): string {
-  return c.type === "collection" ? `/collection?id=${c.id}` : c.type === "list" ? `/list?id=${c.id}` : `/c?id=${c.id}`;
+  return c.type === "collection" ? `/collection?id=${c.id}` : c.type === "list" ? `/list?id=${c.id}` : c.type === "goal" ? `/goals?id=${c.id}` : `/c?id=${c.id}`;
 }
 
 /** Live commitments in their saved order. */
@@ -46,7 +46,7 @@ export function nextPlanned(routines: Routine[], now: number): string {
 export function usePageActive() {
   const path = usePathname();
   return (href: string) =>
-    href === "/" ? path === "/" || path.startsWith("/c") || path.startsWith("/list") || path.startsWith("/routine")
+    href === "/" ? path === "/" || path.startsWith("/c") || path.startsWith("/list") || path.startsWith("/goal") || path.startsWith("/routine")
       : href === "/history" ? path.startsWith("/history") || path.startsWith("/session")
         : path.startsWith(href);
 }

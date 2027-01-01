@@ -31,6 +31,32 @@ function seed(): { [T in TableName]: Row[] } {
     { id: "c-gym", name: "Gym", type: "workout", color: argb(0xd2622f), sort_order: 3, show_in_widget: 1, archived: 0 },
     { id: "c-monster", name: "Monster cans", type: "collection", color: argb(0x3fa34d), sort_order: 4, show_in_widget: 0, archived: 0 },
     { id: "c-places", name: "Places", type: "list", color: argb(0xc2477a), sort_order: 5, show_in_widget: 1, archived: 0 },
+    { id: "c-goals", name: "Fitness and family", type: "goal", color: argb(0x1f9aa8), sort_order: 6, show_in_widget: 0, archived: 0 },
+  ];
+  const goal = (id: string, title: string, sort_order: number, extra: Partial<Tables["goals"]>) => ({
+    id, commitment_id: "c-goals", title, description: null, mode: "weekly", repeat_days: null, unit: null, target: null, sort_order, ...extra,
+  });
+  const goals = [
+    goal("go-mum", "Call mum", 0, { mode: "weekly", description: "A proper call, not just a message." }),
+    goal("go-review", "Review finances", 1, { mode: "monthly" }),
+    goal("go-plants", "Water the plants", 2, { mode: "interval", repeat_days: 3 }),
+    goal("go-pushups", "Push-ups", 3, { mode: "total", unit: "reps", target: 500, description: "Every set counts." }),
+    goal("go-bench", "Bench press", 4, { mode: "best", unit: "kg", target: 100 }),
+  ];
+  const gEntry = (id: string, goal_id: string, offsetDays: number, hour: number, amount: number | null, remarks: string | null = null) => ({
+    id, goal_id, done_at: at(offsetDays, hour), amount, remarks,
+  });
+  const goalEntries = [
+    gEntry("ge1", "go-mum", -9, 19, null, "Talked about the trip"),
+    gEntry("ge2", "go-mum", -2, 18, null, "Spoke for an hour"),
+    gEntry("ge3", "go-review", -20, 21, null),
+    gEntry("ge4", "go-plants", -4, 8, null),
+    gEntry("ge5", "go-pushups", -12, 7, 120, "Felt easy"),
+    gEntry("ge6", "go-pushups", -6, 7, 150),
+    gEntry("ge7", "go-pushups", -1, 7, 90, "Shoulder tight"),
+    gEntry("ge8", "go-bench", -14, 18, 80),
+    gEntry("ge9", "go-bench", -7, 18, 87.5, "New best"),
+    gEntry("ge10", "go-bench", -1, 18, 90),
   ];
   const entry = (id: string, title: string, sort_order: number, extra: Partial<Tables["list_items"]> = {}) => ({
     id, commitment_id: "c-places", title, description: null, done_at: null, sort_order,
@@ -112,7 +138,7 @@ function seed(): { [T in TableName]: Row[] } {
   return {
     commitments: add(commitments), todos: add(todos), completions: add(completions), routines: add(routines),
     exercises: add(exercises), workout_sessions: add(sessions), workout_sets: add(sets),
-    collection_groups: add(groups), collection_items: add(items), list_items: add(listItems), settings: add(settings), themes: [],
+    collection_groups: add(groups), collection_items: add(items), list_items: add(listItems), goals: add(goals), goal_entries: add(goalEntries), settings: add(settings), themes: [],
   };
 }
 

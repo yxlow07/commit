@@ -269,7 +269,7 @@ function ArchivedSection() {
             <li key={c.id} className="flex min-h-16 items-center gap-3">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body-l">{c.name}</span>
-                <span className="block text-body text-muted">{c.type === "workout" ? "Workouts" : c.type === "collection" ? "Collection" : c.type === "list" ? "List" : "Todos"}</span>
+                <span className="block text-body text-muted">{c.type === "workout" ? "Workouts" : c.type === "collection" ? "Collection" : c.type === "list" ? "List" : c.type === "goal" ? "Goals" : "Todos"}</span>
               </span>
               <Button variant="text" className="-mr-3" disabled={!online} title={online ? undefined : OFFLINE_REASON}
                 onClick={() => restoreCommitment(qc, c.id, nextOrder()).catch(() => toast({ message: "Couldn't save. Check your connection." }))}>
