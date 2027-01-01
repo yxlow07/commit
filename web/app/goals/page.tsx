@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTable } from "@/lib/data/store";
 import { reorderGoals, restoreEntry, undoLastEntry } from "@/lib/data/goals";
 import { cssColor } from "@/lib/domain/format";
-import { achievedLabel, goalProgress, goalStatus, lastDoneOf, progressLabel, repeatLabel, repeats, statusLabel, summarizeGoals, summaryLabel } from "@/lib/domain/goals";
+import { achievedLabel, goalProgress, goalStatus, lastDoneOf, progressLine, repeatLabel, statusLabel, ticks, summarizeGoals, summaryLabel } from "@/lib/domain/goals";
 import { startOfDay } from "@/lib/domain/dates";
 import type { Goal } from "@/lib/domain/types";
 import { usePageTitle } from "@/components/AppShell";
@@ -78,12 +78,12 @@ export default function GoalsPage() {
           onReorder={(ids) => reorderGoals(qc, goals, ids).catch(() => toast({ message: "Couldn't save the order. Check your connection." }))}
           renderItem={(goal, handle) => {
             const entries = byGoal.get(goal.id) ?? [];
-            const repeating = repeats(goal);
+            const repeating = ticks(goal);
             const status = repeating ? goalStatus(goal, lastDoneOf(entries), today) : null;
-            const progress = repeating ? null : goalProgress(goal, entries);
+            const progress = repeating ? null : goalProgress(goal, entries, today);
             const line = status
               ? `${repeatLabel(goal)}, ${statusLabel(goal, status, today).replace(/^./, (c) => c.toLowerCase())}`
-              : `${progressLabel(goal, progress!)}${progress!.achievedAt != null ? `, ${achievedLabel(progress!.achievedAt).replace(/^./, (c) => c.toLowerCase())}` : ""}`;
+              : `${progressLine(goal, progress!)}${progress!.achievedAt != null ? `, ${achievedLabel(progress!.achievedAt).replace(/^./, (c) => c.toLowerCase())}` : ""}`;
             const overdue = status?.state === "open" && status.overdueDays > 0;
             return (
               <div className="-ml-9 flex items-center">
@@ -95,7 +95,7 @@ export default function GoalsPage() {
                     {progress?.fraction != null && <ProgressBar fraction={progress.fraction} color={accent} className="mt-1" />}
                   </Link>
                   {repeating ? (
-                    <TodoCheckbox checked={status!.state === "done"} title={goal.title} disabled={!online} disabledReason={OFFLINE_REASON}
+                    <TodoCheckbox checked={status!.state === "done" || status!.state === "finished"} title={goal.title} disabled={!online} disabledReason={OFFLINE_REASON}
                       onChange={(on) => (on ? setEntryFor(goal) : untick(goal))} />
                   ) : (
                     <Button variant="text" disabled={!online} title={online ? undefined : OFFLINE_REASON} onClick={() => setEntryFor(goal)}>Log</Button>

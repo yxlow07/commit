@@ -3,16 +3,17 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { deleteGoal, logGoal, restoreGoal, saveGoal } from "@/lib/data/goals";
+import { startOfDay } from "@/lib/domain/dates";
 import { amountText, goalProgress, parseAmount } from "@/lib/domain/goals";
 import type { Goal, GoalEntry, GoalMode } from "@/lib/domain/types";
 import { OFFLINE_REASON, useOnline } from "./Online";
 import { useToast } from "./Toast";
-import { Button, Dialog, ErrorText, Field, FieldGroup, IconTile, Icons, Segmented, Stepper, TextField, fieldClass, useAction } from "./ui";
+import { Button, Dialog, ErrorText, Field, FieldGroup, IconTile, Icons, Segmented, Stepper, TextField, fieldClass, useAction, useNow } from "./ui";
 
-type Kind = "repeats" | "total" | "best";
+type Kind = "repeats" | "once" | "total" | "best";
 type Repeat = "weekly" | "monthly" | "interval";
 
-const kindOf = (mode: GoalMode): Kind => (mode === "total" ? "total" : mode === "best" ? "best" : "repeats");
+const kindOf = (mode: GoalMode): Kind => (mode === "total" ? "total" : mode === "best" || mode === "lowest" ? "best" : mode === "once" ? "once" : "repeats");
 
 /**
  * New or edit goal, as on the phone: title, how it is tracked (repeats, a running total, a best value),
@@ -33,12 +34,15 @@ export function GoalForm({ goal, commitmentId, all, entries = [], onClose }: {
   const [days, setDays] = useState(goal?.repeat_days ?? 3);
   const [unit, setUnit] = useState(goal?.unit ?? "");
   const [target, setTarget] = useState(goal?.target != null ? amountText(goal.target) : "");
-  const mode: GoalMode = kind === "repeats" ? repeat : kind;
+  const [lower, setLower] = useState(goal?.mode === "lowest");
+  const [reset, setReset] = useState<"never" | "weekly" | "monthly">(goal?.period ?? "never");
+  // "once" and "total" are modes as they are; a best goal is "lowest" when lower wins.
+  const mode: GoalMode = kind === "repeats" ? repeat : kind === "best" && lower ? "lowest" : kind;
   const targetValue = parseAmount(target);
 
   async function save() {
     if (!title.trim() || action.busy || !online) return;
-    const ok = await action.run(() => saveGoal(qc, goal, commitmentId, all, { title, description, mode, repeatDays: mode === "interval" ? days : null, unit, target: targetValue }));
+    const ok = await action.run(() => saveGoal(qc, goal, commitmentId, all, { title, description, mode, repeatDays: mode === "interval" ? days : null, unit, target: targetValue, period: reset === "never" ? null : reset }));
     if (ok) onClose();
   }
 
@@ -49,7 +53,7 @@ export function GoalForm({ goal, commitmentId, all, entries = [], onClose }: {
         <TextField id="goal-title" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Call mum, Push-ups, Bench press…" />
       </Field>
       <FieldGroup label="Track it as">
-        <Segmented label="Track it as" value={kind} onChange={setKind} items={[{ id: "repeats", label: "Repeats" }, { id: "total", label: "Total" }, { id: "best", label: "Best" }]} />
+        <Segmented label="Track it as" value={kind} onChange={setKind} items={[{ id: "repeats", label: "Repeats" }, { id: "once", label: "One-off" }, { id: "total", label: "Total" }, { id: "best", label: "Best" }]} />
       </FieldGroup>
       {kind === "repeats" ? (
         <>
@@ -58,15 +62,25 @@ export function GoalForm({ goal, commitmentId, all, entries = [], onClose }: {
           </FieldGroup>
           {repeat === "interval" && <Stepper label="Days after done" value={days} onChange={setDays} step={1} min={1} max={365} unit={days === 1 ? "day" : "days"} />}
         </>
-      ) : (
+      ) : kind === "once" ? null : (
+        <>
+          {kind === "best" && (
+            <FieldGroup label="Better is">
+              <Segmented label="Better is" value={lower ? "lower" : "higher"} onChange={(v) => setLower(v === "lower")} items={[{ id: "higher", label: "Higher" }, { id: "lower", label: "Lower" }]} />
+            </FieldGroup>
+          )}
+          <FieldGroup label="Resets">
+            <Segmented label="Resets" value={reset} onChange={setReset} items={[{ id: "never", label: "Never" }, { id: "weekly", label: "Weekly" }, { id: "monthly", label: "Monthly" }]} />
+          </FieldGroup>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Target" htmlFor="goal-target">
             <TextField id="goal-target" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="Optional" />
           </Field>
           <Field label="Unit" htmlFor="goal-unit">
-            <TextField id="goal-unit" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder={kind === "best" ? "kg" : "reps"} />
+            <TextField id="goal-unit" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder={kind === "best" ? (lower ? "min" : "kg") : "reps"} />
           </Field>
         </div>
+        </>
       )}
       <Field label="Description" htmlFor="goal-description">
         <textarea id="goal-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional" rows={3}
@@ -141,12 +155,13 @@ export function EntryForm({ numeric, unit, initialAmount, initialRemarks, confir
 /** Done (a tick with remarks) or Log (an amount; a total starts at 1, a best from the current best). */
 export function LogDialog({ goal, entries, onClose }: { goal: Goal | null; entries: GoalEntry[]; onClose: () => void }) {
   const qc = useQueryClient();
-  const numeric = goal != null && (goal.mode === "total" || goal.mode === "best");
+  const now = useNow();
+  const numeric = goal != null && (goal.mode === "total" || goal.mode === "best" || goal.mode === "lowest");
   let initial = "";
   if (goal && numeric) {
     if (goal.mode === "total") initial = "1";
     else {
-      const best = goalProgress(goal, entries).value;
+      const best = goalProgress(goal, entries, startOfDay(now)).value;
       initial = best > 0 ? amountText(best) : "";
     }
   }

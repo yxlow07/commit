@@ -127,7 +127,7 @@ export interface ListItem extends Synced {
 }
 
 /** How a goal is tracked: repeating (weekly, monthly, some days after it was last done), a running total, or a best value. */
-export type GoalMode = "weekly" | "monthly" | "interval" | "total" | "best";
+export type GoalMode = "weekly" | "monthly" | "interval" | "once" | "total" | "best" | "lowest";
 
 /** A goal inside a goals group (commitment of type "goal"). Progress is never stored: it comes from its entries. */
 export interface Goal extends Synced {
@@ -140,6 +140,8 @@ export interface Goal extends Synced {
   /** Total and best goals only. */
   unit: string | null;
   target: number | null;
+  /** Number goals only: "weekly" or "monthly" when the value starts again each calendar week or month; null never resets. */
+  period: "weekly" | "monthly" | null;
   sort_order: number;
 }
 

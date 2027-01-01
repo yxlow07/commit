@@ -34,7 +34,7 @@ function seed(): { [T in TableName]: Row[] } {
     { id: "c-goals", name: "Fitness and family", type: "goal", color: argb(0x1f9aa8), sort_order: 6, show_in_widget: 0, archived: 0 },
   ];
   const goal = (id: string, title: string, sort_order: number, extra: Partial<Tables["goals"]>) => ({
-    id, commitment_id: "c-goals", title, description: null, mode: "weekly", repeat_days: null, unit: null, target: null, sort_order, ...extra,
+    id, commitment_id: "c-goals", title, description: null, mode: "weekly", repeat_days: null, unit: null, target: null, period: null, sort_order, ...extra,
   });
   const goals = [
     goal("go-mum", "Call mum", 0, { mode: "weekly", description: "A proper call, not just a message." }),
@@ -42,6 +42,8 @@ function seed(): { [T in TableName]: Row[] } {
     goal("go-plants", "Water the plants", 2, { mode: "interval", repeat_days: 3 }),
     goal("go-pushups", "Push-ups", 3, { mode: "total", unit: "reps", target: 500, description: "Every set counts." }),
     goal("go-bench", "Bench press", 4, { mode: "best", unit: "kg", target: 100 }),
+    goal("go-meet", "Meet Priya for coffee", 5, { mode: "once", description: "Ask about the hackathon team." }),
+    goal("go-save", "Save for the trip", 6, { mode: "total", unit: "€", target: 300, period: "monthly", description: "Put 300 aside every month." }),
   ];
   const gEntry = (id: string, goal_id: string, offsetDays: number, hour: number, amount: number | null, remarks: string | null = null) => ({
     id, goal_id, done_at: at(offsetDays, hour), amount, remarks,
@@ -57,6 +59,11 @@ function seed(): { [T in TableName]: Row[] } {
     gEntry("ge8", "go-bench", -14, 18, 80),
     gEntry("ge9", "go-bench", -7, 18, 87.5, "New best"),
     gEntry("ge10", "go-bench", -1, 18, 90),
+    gEntry("ge11", "go-save", 0, 9, 90, "From the side job"),
+    gEntry("ge12", "go-save", -10, 12, 200),
+    gEntry("ge13", "go-save", -20, 12, 160, "Birthday money"),
+    gEntry("ge14", "go-save", -40, 12, 180),
+    gEntry("ge15", "go-save", -70, 12, 310),
   ];
   const entry = (id: string, title: string, sort_order: number, extra: Partial<Tables["list_items"]> = {}) => ({
     id, commitment_id: "c-places", title, description: null, done_at: null, sort_order,

@@ -32,6 +32,7 @@ export interface GoalInput {
   repeatDays: number | null;
   unit: string;
   target: number | null;
+  period?: "weekly" | "monthly" | null;
 }
 
 /**
@@ -39,7 +40,7 @@ export interface GoalInput {
  * cleared, so a goal switched from Total to Weekly doesn't keep a stale unit.
  */
 export async function saveGoal(qc: QueryClient, goal: Goal | null, commitmentId: string, others: Goal[], input: GoalInput): Promise<Goal> {
-  const numeric = input.mode === "total" || input.mode === "best";
+  const numeric = input.mode === "total" || input.mode === "best" || input.mode === "lowest";
   const fields = {
     title: input.title.trim(),
     description: input.description.trim() || null,
@@ -47,6 +48,7 @@ export async function saveGoal(qc: QueryClient, goal: Goal | null, commitmentId:
     repeat_days: input.mode === "interval" ? Math.max(1, input.repeatDays ?? 1) : null,
     unit: numeric ? input.unit.trim() || null : null,
     target: numeric && input.target != null && input.target > 0 ? input.target : null,
+    period: numeric ? input.period ?? null : null,
   };
   if (goal) return writeGoal(qc, goal.id, fields);
   const mine = others.filter((o) => o.commitment_id === commitmentId);
@@ -59,7 +61,7 @@ export async function saveGoal(qc: QueryClient, goal: Goal | null, commitmentId:
 
 /** Records an entry now: a tick for a repeating goal ([amount] null), an amount or value for a number goal. */
 export async function logGoal(qc: QueryClient, goal: Goal, amount: number | null, remarks: string): Promise<GoalEntry> {
-  const numeric = goal.mode === "total" || goal.mode === "best";
+  const numeric = goal.mode === "total" || goal.mode === "best" || goal.mode === "lowest";
   if (numeric && amount == null) throw new Error("Enter an amount.");
   const row = { id: crypto.randomUUID(), goal_id: goal.id, done_at: Date.now(), deleted: 0, amount: numeric ? amount : null, remarks: remarks.trim() || null };
   const { data, error } = await supabase.from("goal_entries").insert(row as never).select().single();
@@ -75,7 +77,7 @@ export async function undoLastEntry(qc: QueryClient, entries: GoalEntry[]): Prom
 }
 
 export function editEntry(qc: QueryClient, entry: GoalEntry, goal: Goal, amount: number | null, remarks: string) {
-  const numeric = goal.mode === "total" || goal.mode === "best";
+  const numeric = goal.mode === "total" || goal.mode === "best" || goal.mode === "lowest";
   return writeEntry(qc, entry.id, { amount: numeric ? amount ?? entry.amount : null, remarks: remarks.trim() || null });
 }
 

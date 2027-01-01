@@ -8,7 +8,7 @@ import { useTable } from "@/lib/data/store";
 import { deleteEntry, editEntry, restoreEntry } from "@/lib/data/goals";
 import { startOfDay } from "@/lib/domain/dates";
 import { cssColor } from "@/lib/domain/format";
-import { achievedLabel, amountText, entryLabel, goalProgress, goalStatus, isNumeric, lastDoneOf, progressLabel, repeatLabel, repeats, statusLabel, whenText } from "@/lib/domain/goals";
+import { achievedLabel, amountText, entryLabel, goalProgress, goalStatus, isNumeric, lastDoneOf, pastPeriods, periodLabel, progressLabel, progressLine, repeatLabel, resetOf, statusLabel, ticks, whenText } from "@/lib/domain/goals";
 import type { Goal, GoalEntry } from "@/lib/domain/types";
 import { usePageTitle } from "@/components/AppShell";
 import { EntryForm, GoalForm, LogDialog } from "@/components/GoalDialogs";
@@ -57,11 +57,13 @@ export default function GoalPage() {
 
   const today = startOfDay(now);
   const accent = cssColor(commitment.color);
-  const progress = isNumeric(goal) ? goalProgress(goal, entries) : null;
-  const status = repeats(goal) ? goalStatus(goal, lastDoneOf(entries), today) : null;
+  const progress = isNumeric(goal) ? goalProgress(goal, entries, today) : null;
+  const reset = resetOf(goal);
+  const past = reset ? pastPeriods(goal, entries, today) : [];
+  const status = ticks(goal) ? goalStatus(goal, lastDoneOf(entries), today) : null;
   const statusLine = status
     ? `${repeatLabel(goal)}, ${lower(statusLabel(goal, status, today))}`
-    : `${progressLabel(goal, progress!)}${progress!.achievedAt != null ? `, ${lower(achievedLabel(progress!.achievedAt))}` : ""}`;
+    : `${progressLine(goal, progress!)}${progress!.achievedAt != null ? `, ${lower(achievedLabel(progress!.achievedAt))}` : ""}`;
   const picked = entries.find((e) => e.id === editing) ?? null;
   const numeric = isNumeric(goal);
 
@@ -82,6 +84,21 @@ export default function GoalPage() {
           {goal.description && <p className="whitespace-pre-line text-body-l text-text-strong">{goal.description}</p>}
           {progress?.fraction != null && <ProgressBar fraction={progress.fraction} color={accent} />}
         </div>
+      )}
+
+      {reset && past.length > 0 && (
+        <section className="flex flex-col" aria-labelledby="h-past">
+          <SectionHeading id="h-past" className="pb-2">{reset === "monthly" ? "Past months" : "Past weeks"}</SectionHeading>
+          <ul className="flex flex-col">
+            {past.map((r) => (
+              <li key={r.start} className="flex min-h-11 items-center gap-3 text-body">
+                <span className="min-w-0 flex-1 truncate">{periodLabel(reset, r.start, today)}</span>
+                <span className="tabular-nums text-muted">{r.logged ? progressLabel(goal, r.progress) : "Nothing logged"}</span>
+                {r.progress.achievedAt != null && <span className="text-meta" style={{ color: accent }}>Reached</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <section className="flex flex-col" aria-labelledby="h-timeline">
