@@ -30,8 +30,8 @@ export default function CommitmentPage() {
   const [editing, setEditing] = useState(false);
   const router = useRouter();
   usePageTitle(commitment?.name ?? "");
-  // A collection or list linked here (an old link, a shortcut) opens its own page.
-  const elsewhere = commitment && (commitment.type === "collection" || commitment.type === "list") ? commitmentHref(commitment) : null;
+  // A collection, list or goals group linked here (an old link, a shortcut) opens its own page.
+  const elsewhere = commitment && (commitment.type === "collection" || commitment.type === "list" || commitment.type === "goal") ? commitmentHref(commitment) : null;
   useEffect(() => { if (elsewhere) router.replace(elsewhere); }, [elsewhere, router]);
 
   if (commitmentsQ.isPending || elsewhere) return <Loading />;

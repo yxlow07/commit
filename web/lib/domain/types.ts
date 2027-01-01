@@ -13,8 +13,8 @@ interface Synced {
   deleted: Flag;
 }
 
-/** standard = todos, workout = routines, collection = a collection tracker, list = entries with places. */
-export type CommitmentType = "standard" | "workout" | "collection" | "list";
+/** standard = todos, workout = routines, collection = a collection tracker, list = entries with places, goal = repeating goals and numbers to reach. */
+export type CommitmentType = "standard" | "workout" | "collection" | "list" | "goal";
 
 export interface Commitment extends Synced {
   name: string;
@@ -126,6 +126,31 @@ export interface ListItem extends Synced {
   location_lng: number | null;
 }
 
+/** How a goal is tracked: repeating (weekly, monthly, some days after it was last done), a running total, or a best value. */
+export type GoalMode = "weekly" | "monthly" | "interval" | "total" | "best";
+
+/** A goal inside a goals group (commitment of type "goal"). Progress is never stored: it comes from its entries. */
+export interface Goal extends Synced {
+  commitment_id: string;
+  title: string;
+  description: string | null;
+  mode: GoalMode;
+  /** Interval goals only: due again this many days after it was last done. */
+  repeat_days: number | null;
+  /** Total and best goals only. */
+  unit: string | null;
+  target: number | null;
+  sort_order: number;
+}
+
+/** One time a goal was done: a tick for a repeating goal (amount null), an amount or value for a number goal. */
+export interface GoalEntry extends Synced {
+  goal_id: string;
+  done_at: number;
+  amount: number | null;
+  remarks: string | null;
+}
+
 export interface Settings extends Synced {
   morning_recap_time: number;
   night_recap_time: number;
@@ -150,6 +175,8 @@ export interface Tables {
   collection_groups: CollectionGroup;
   collection_items: CollectionItem;
   list_items: ListItem;
+  goals: Goal;
+  goal_entries: GoalEntry;
   settings: Settings;
   themes: Theme;
 }
@@ -158,5 +185,5 @@ export type TableName = keyof Tables;
 
 export const TABLES: TableName[] = [
   "commitments", "todos", "completions", "routines", "exercises", "workout_sessions", "workout_sets",
-  "collection_groups", "collection_items", "list_items", "settings", "themes",
+  "collection_groups", "collection_items", "list_items", "goals", "goal_entries", "settings", "themes",
 ];

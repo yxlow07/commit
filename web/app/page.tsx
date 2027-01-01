@@ -14,6 +14,8 @@ import type { Commitment, CommitmentType, Routine } from "@/lib/domain/types";
 import { usePageTitle } from "@/components/AppShell";
 import { CommitmentDialog } from "@/components/CommitmentDialog";
 import { usePanel } from "@/components/EditPanel";
+import { useGoalData } from "@/components/GoalBits";
+import { summarizeGoals, summaryLabel, type GoalSummary } from "@/lib/domain/goals";
 import { useCommitments } from "@/components/Nav";
 import { OFFLINE_REASON, useOnline } from "@/components/Online";
 import { SortableList } from "@/components/Sortable";
@@ -60,6 +62,8 @@ export default function CommitmentsPage() {
   const workoutGroup = commitments.filter((c) => c.type === "workout");
   const collectionGroup = commitments.filter((c) => c.type === "collection");
   const listGroup = commitments.filter((c) => c.type === "list");
+  const goalGroup = commitments.filter((c) => c.type === "goal");
+  const goalSummaries = useGoalSummaries(today);
   const progress = useCollectionProgress();
   const listCounts = useListCounts();
 
@@ -150,6 +154,22 @@ export default function CommitmentsPage() {
               />
             </section>
           )}
+
+          {goalGroup.length > 0 && (
+            <section className="flex flex-col" aria-labelledby="h-goals">
+              <SectionHeader id="h-goals" title="Goals">
+                <IconButton label="New goals group" onClick={() => setDialog({ commitment: null, type: "goal" })}>{Icons.plus}</IconButton>
+              </SectionHeader>
+              <SortableList
+                items={goalGroup}
+                getId={(c) => c.id}
+                getLabel={(c) => c.name}
+                onReorder={saveOrder}
+                className="flex flex-col"
+                renderItem={(c, handle) => <GoalGroupRow commitment={c} summary={goalSummaries.get(c.id)} handle={handle} />}
+              />
+            </section>
+          )}
         </>
       )}
 
@@ -191,6 +211,35 @@ function CollectionRow({ commitment: c, progress, handle }: { commitment: Commit
           <span className="block truncate text-body" style={tint(c.color)}>{detail}</span>
         </span>
         {progress && progress.total > 0 && <span className="text-tab tabular-nums" style={{ color: cssColor(c.color) }}>{progress.collected}/{progress.total}</span>}
+        <span className="text-faint">{Icons.chevron}</span>
+      </Link>
+    </div>
+  );
+}
+
+/** What each goals group adds up to today: goals, how many repeating ones are due, how many numbers reached their target. */
+function useGoalSummaries(today: number): Map<string, GoalSummary> {
+  const { goals, byGoal } = useGoalData();
+  return useMemo(() => {
+    const out = new Map<string, GoalSummary>();
+    const groups = new Map<string, typeof goals>();
+    for (const g of goals) groups.set(g.commitment_id, [...(groups.get(g.commitment_id) ?? []), g]);
+    for (const [id, list] of groups) out.set(id, summarizeGoals(list, byGoal, today));
+    return out;
+  }, [goals, byGoal, today]);
+}
+
+/** A goals group: "2 due, 1 achieved" tinted, the number of repeating goals due large and light in its colour. */
+function GoalGroupRow({ commitment: c, summary, handle }: { commitment: Commitment; summary?: GoalSummary; handle: React.ReactNode }) {
+  return (
+    <div className="-ml-9 flex items-center">
+      {handle}
+      <Link href={`/goals?id=${c.id}`} className="-mr-3 flex min-h-[72px] min-w-0 flex-1 items-center gap-4 rounded-xl px-3 py-2 hover:bg-hover">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-row">{c.name}</span>
+          <span className="block truncate text-body" style={tint(c.color)}>{summaryLabel(summary ?? { total: 0, due: 0, achieved: 0 })}</span>
+        </span>
+        {summary && summary.due > 0 && <span className="text-tab tabular-nums" style={{ color: cssColor(c.color) }}>{summary.due}</span>}
         <span className="text-faint">{Icons.chevron}</span>
       </Link>
     </div>

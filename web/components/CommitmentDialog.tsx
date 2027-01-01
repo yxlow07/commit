@@ -16,8 +16,8 @@ export function CommitmentDialog({
   open, onClose, commitment, type = "standard", nextSortOrder,
 }: { open: boolean; onClose: () => void; commitment: Commitment | null; type?: CommitmentType; nextSortOrder: number }) {
   const title = commitment
-    ? (commitment.type === "workout" ? "Edit workout" : commitment.type === "collection" ? "Edit collection" : commitment.type === "list" ? "Edit list" : "Edit commitment")
-    : type === "workout" ? "New workout commitment" : type === "collection" ? "New collection" : type === "list" ? "New list" : "New commitment";
+    ? (commitment.type === "workout" ? "Edit workout" : commitment.type === "collection" ? "Edit collection" : commitment.type === "list" ? "Edit list" : commitment.type === "goal" ? "Edit goals" : "Edit commitment")
+    : type === "workout" ? "New workout commitment" : type === "collection" ? "New collection" : type === "list" ? "New list" : type === "goal" ? "New goals group" : "New commitment";
   return (
     <Dialog open={open} onClose={onClose} title={title}>
       {open && <Form commitment={commitment} initialType={type} nextSortOrder={nextSortOrder} onDone={onClose} />}
@@ -35,7 +35,7 @@ function Form({ commitment, initialType, nextSortOrder, onDone }: { commitment: 
   const [type, setType] = useState<CommitmentType>(commitment?.type ?? initialType);
   // Until switched by hand, a new commitment follows its type's default.
   const [widgetChoice, setWidgetChoice] = useState<boolean | null>(commitment ? commitment.show_in_widget === 1 : null);
-  const showInWidget = widgetChoice ?? onWidgetByDefault(type);
+  const showInWidget = type === "goal" ? false : widgetChoice ?? onWidgetByDefault(type);
   const action = useAction();
 
   async function save() {
@@ -64,11 +64,11 @@ function Form({ commitment, initialType, nextSortOrder, onDone }: { commitment: 
     <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); save(); }}
       onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); } }}>
       <Field label="Name" htmlFor="commitment-name">
-        <TextField id="commitment-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={type === "workout" ? "Gym, Running…" : type === "collection" ? "Stamps, Vinyl, Cards…" : type === "list" ? "Places, Shopping, Books…" : "Study, Work, Home…"} />
+        <TextField id="commitment-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={type === "workout" ? "Gym, Running…" : type === "collection" ? "Stamps, Vinyl, Cards…" : type === "list" ? "Places, Shopping, Books…" : type === "goal" ? "Fitness, Family, Learning…" : "Study, Work, Home…"} />
       </Field>
       {!commitment && (
         <FieldGroup label="Type">
-          <Segmented label="Type" value={type} onChange={setType} items={[{ id: "standard", label: "Todos" }, { id: "workout", label: "Workouts" }, { id: "collection", label: "Collection" }, { id: "list", label: "List" }]} />
+          <Segmented label="Type" value={type} onChange={setType} items={[{ id: "standard", label: "Todos" }, { id: "workout", label: "Workouts" }, { id: "collection", label: "Collection" }, { id: "list", label: "List" }, { id: "goal", label: "Goals" }]} scroll />
         </FieldGroup>
       )}
       <FieldGroup label="Colour">
@@ -88,17 +88,19 @@ function Form({ commitment, initialType, nextSortOrder, onDone }: { commitment: 
           ))}
         </div>
       </FieldGroup>
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-body">Show on the widget</span>
-        <Switch label="Show on the widget" checked={showInWidget} onChange={setWidgetChoice} />
-      </div>
+      {type !== "goal" && (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-body">Show on the widget</span>
+          <Switch label="Show on the widget" checked={showInWidget} onChange={setWidgetChoice} />
+        </div>
+      )}
       <ErrorText error={action.error} />
       <div className="flex items-center gap-2">
         {commitment && <IconTile label={`Archive ${commitment.name}`} disabled={!online || action.busy} onClick={archive}>{Icons.archive}</IconTile>}
         <span className="flex-1" />
         <Button variant="quiet" onClick={onDone}>Cancel</Button>
         <Button variant="primary" type="submit" title={online ? undefined : OFFLINE_REASON} disabled={!name.trim() || action.busy || !online}>
-          {commitment ? "Save" : type === "workout" ? "Add workout" : type === "collection" ? "Add collection" : type === "list" ? "Add list" : "Add commitment"}
+          {commitment ? "Save" : type === "workout" ? "Add workout" : type === "collection" ? "Add collection" : type === "list" ? "Add list" : type === "goal" ? "Add goals" : "Add commitment"}
         </Button>
       </div>
     </form>

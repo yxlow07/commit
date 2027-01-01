@@ -1,14 +1,20 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useTable } from "@/lib/data/store";
+import { goalStatus, lastDoneOf, repeatLabel, repeats } from "@/lib/domain/goals";
+import type { Commitment, Goal } from "@/lib/domain/types";
+import { LogDialog } from "@/components/GoalDialogs";
+import { useGoalData } from "@/components/GoalBits";
+import { OFFLINE_REASON, useOnline } from "@/components/Online";
 import { daysBetween, startOfDay } from "@/lib/domain/dates";
 import { isLate, openLabel } from "@/lib/domain/labels";
 import { openItems, recurrenceLabel, type TodoItem } from "@/lib/domain/recurrence";
 import { usePageTitle } from "@/components/AppShell";
 import { useCommitments } from "@/components/Nav";
 import { InlineAdd, TodoRow, TodoSection, tint, useTicks, type RowData } from "@/components/Todos";
-import { EmptyText, Loading, PageTitle, useNow } from "@/components/ui";
+import { EmptyText, Loading, PageTitle, TodoCheckbox, useNow } from "@/components/ui";
 
 const SECTIONS = ["Overdue", "Today", "Tomorrow", "This week", "Later", "No date"] as const;
 
@@ -31,12 +37,27 @@ export default function AgendaPage() {
   );
   const items = ticks.merge(open);
   const today = startOfDay(now);
-  const section = (i: TodoItem): (typeof SECTIONS)[number] => {
-    if (i.dueAt == null) return "No date";
-    if (isLate(i.dueAt, i.hasTime, now)) return "Overdue";
-    const d = daysBetween(today, startOfDay(i.dueAt));
+  const online = useOnline();
+  const goalData = useGoalData();
+  const [doneGoal, setDoneGoal] = useState<Goal | null>(null);
+  // Open repeating goals of live goals groups; each is due on the last day to do it.
+  const goalRows = useMemo(() => {
+    const rows: { goal: Goal; commitment: Commitment; dueAt: number }[] = [];
+    for (const g of goalData.goals) {
+      const c = byId.get(g.commitment_id);
+      if (!c || c.type !== "goal" || !repeats(g)) continue;
+      const s = goalStatus(g, lastDoneOf(goalData.byGoal.get(g.id) ?? []), today);
+      if (s.state === "open") rows.push({ goal: g, commitment: c, dueAt: s.dueDay });
+    }
+    return rows.sort((a, b) => a.dueAt - b.dueAt || a.goal.title.localeCompare(b.goal.title));
+  }, [goalData.goals, goalData.byGoal, byId, today]);
+  const sectionOf = (dueAt: number | null, hasTime: boolean): (typeof SECTIONS)[number] => {
+    if (dueAt == null) return "No date";
+    if (isLate(dueAt, hasTime, now)) return "Overdue";
+    const d = daysBetween(today, startOfDay(dueAt));
     return d <= 0 ? "Today" : d === 1 ? "Tomorrow" : d <= 6 ? "This week" : "Later";
   };
+  const section = (i: TodoItem) => sectionOf(i.dueAt, i.hasTime);
   const row = (i: TodoItem): RowData => {
     const c = byId.get(i.todo.commitment_id);
     return {
@@ -47,30 +68,54 @@ export default function AgendaPage() {
     };
   };
 
-  const late = open.filter((i) => isLate(i.dueAt, i.hasTime, now)).length;
-  const summary = open.length === 0 ? "" : late ? `${open.length} open, ${late} overdue.` : `${open.length} open.`;
+  const late = open.filter((i) => isLate(i.dueAt, i.hasTime, now)).length + goalRows.filter((r) => isLate(r.dueAt, false, now)).length;
+  const total = open.length + goalRows.length;
+  const summary = total === 0 ? "" : late ? `${total} open, ${late} overdue.` : `${total} open.`;
 
   return (
     <div className="flex flex-col gap-10">
-      <PageTitle title="Agenda" summary={todosQ.isPending ? undefined : summary || undefined} />
-      {todosQ.isPending ? <Loading /> : (
+      <PageTitle title="Agenda" summary={todosQ.isPending || goalData.pending ? undefined : summary || undefined} />
+      {todosQ.isPending || goalData.pending ? <Loading /> : (
         <div className="flex flex-col gap-7">
-          {items.length === 0 && <EmptyText>Nothing open.</EmptyText>}
+          {items.length === 0 && goalRows.length === 0 && <EmptyText>Nothing open.</EmptyText>}
           {SECTIONS.map((title) => {
             const list = items.filter((i) => section(i) === title);
-            if (!list.length) return null;
+            const goalsHere = goalRows.filter((r) => sectionOf(r.dueAt, false) === title);
+            if (!list.length && !goalsHere.length) return null;
             return (
               <TodoSection key={title} title={title} danger={title === "Overdue"}>
                 {list.map((i) => {
                   const t = ticks.ticked.get(i.todo.id);
                   return <TodoRow key={i.todo.id} row={row(i)} showNote={false} checked={!!t} fading={t?.fading} onToggle={(done) => (done ? ticks.tick(i) : ticks.untick(i))} />;
                 })}
+                {goalsHere.map((r) => (
+                  <GoalAgendaRow key={r.goal.id} goal={r.goal} commitment={r.commitment} due={openLabel(r.dueAt, false, now)} online={online} onDone={() => setDoneGoal(r.goal)} />
+                ))}
               </TodoSection>
             );
           })}
           {todoCommitments.length > 0 && <InlineAdd commitments={todoCommitments} />}
         </div>
       )}
+      <LogDialog goal={doneGoal} entries={doneGoal ? goalData.byGoal.get(doneGoal.id) ?? [] : []} onClose={() => setDoneGoal(null)} />
     </div>
+  );
+}
+
+/** A goal on the Agenda: due label, title (opens the goal), its group and repeat rule, and a tick that opens the Done dialog. */
+function GoalAgendaRow({ goal, commitment, due, online, onDone }: { goal: Goal; commitment: Commitment; due: { text: string; late: boolean }; online: boolean; onDone: () => void }) {
+  return (
+    <li>
+      <div className="-mx-3 flex min-h-16 items-center rounded-xl px-3 hover:bg-hover">
+        <Link href={`/goal?id=${goal.id}`} className="flex min-w-0 flex-1 items-baseline gap-0 py-3 text-left">
+          <span className={`w-14 shrink-0 text-body tabular-nums ${due.late ? "text-danger" : "text-muted"}`}>{due.text}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-body-l text-ink">{goal.title}</span>
+            <span className="block truncate text-meta text-muted" style={tint(commitment.color)}>{commitment.name}, {repeatLabel(goal)}</span>
+          </span>
+        </Link>
+        <TodoCheckbox checked={false} title={goal.title} disabled={!online} disabledReason={OFFLINE_REASON} onChange={onDone} />
+      </div>
+    </li>
   );
 }

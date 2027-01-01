@@ -1,6 +1,13 @@
 "use client";
 
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { deleteEntry, editEntry, restoreEntry } from "@/lib/data/goals";
+import { amountText, entryLabel } from "@/lib/domain/goals";
+import type { Goal, GoalEntry } from "@/lib/domain/types";
+import { EntryForm } from "@/components/GoalDialogs";
+import { useGoalData } from "@/components/GoalBits";
+import { useToast } from "@/components/Toast";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -13,24 +20,24 @@ import { hhmm, lateDays, shortDate } from "@/lib/domain/labels";
 import { usePageTitle } from "@/components/AppShell";
 import { useCommitments } from "@/components/Nav";
 import { tint } from "@/components/Todos";
-import { Button, EmptyText, ErrorText, Icons, Loading, SectionHeading, SelectField, TextTabs, useNow } from "@/components/ui";
+import { Button, Dialog, EmptyText, ErrorText, Icons, Loading, SectionHeading, SelectField, TextTabs, useNow } from "@/components/ui";
 
-type Tab = "tasks" | "workouts";
+type Tab = "tasks" | "workouts" | "goals";
 
 /** History (web spec, "History: Tasks" and "History: Workouts"). */
 export default function HistoryPage() {
   usePageTitle("History");
   const params = useSearchParams();
   const router = useRouter();
-  const tab: Tab = params.get("tab") === "workouts" || params.get("tab") === "progress" ? "workouts" : "tasks";
+  const tab: Tab = params.get("tab") === "workouts" || params.get("tab") === "progress" ? "workouts" : params.get("tab") === "goals" ? "goals" : "tasks";
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
         <h1 className="text-title-screen">History</h1>
         <TextTabs label="History" size="body" value={tab} onChange={(t) => router.replace(`/history?tab=${t}`, { scroll: false })}
-          items={[{ id: "tasks", label: "Tasks" }, { id: "workouts", label: "Workouts" }]} />
+          items={[{ id: "tasks", label: "Tasks" }, { id: "workouts", label: "Workouts" }, { id: "goals", label: "Goals" }]} />
       </header>
-      {tab === "tasks" ? <TasksTab /> : <WorkoutsTab />}
+      {tab === "tasks" ? <TasksTab /> : tab === "workouts" ? <WorkoutsTab /> : <GoalsTab />}
     </div>
   );
 }
@@ -188,7 +195,9 @@ function Timeline({ rows, now, late, streaks }: { rows: CompletionRow[]; now: nu
  * square, gaps shrinking with the range), "N weeks ago" and "This week" under it. Cells are buttons
  * ("Thu 20 Nov, 5 finished"); arrow keys move between days, Enter or click filters to that day.
  */
-function Heatmap({ counts, weeks, now, selected, onSelect }: { counts: Map<number, number>; weeks: number; now: number; selected: number | null; onSelect: (d: number | null) => void }) {
+function Heatmap({ counts, weeks, now, selected, onSelect, label = "Finished per day", what = "finished" }: {
+  counts: Map<number, number>; weeks: number; now: number; selected: number | null; onSelect: (d: number | null) => void; label?: string; what?: string;
+}) {
   const today = startOfDay(now);
   const first = addDays(startOfWeek(now), -7 * (weeks - 1));
   const gap = weeks >= 52 ? 2 : weeks >= 26 ? 4 : 6;
@@ -205,10 +214,10 @@ function Heatmap({ counts, weeks, now, selected, onSelect }: { counts: Map<numbe
     requestAnimationFrame(() => grid.current?.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)?.focus());
   }
 
-  const named = (d: number) => `${shortDate(d)}, ${counts.get(d) ?? 0} finished`;
+  const named = (d: number) => `${shortDate(d)}, ${counts.get(d) ?? 0} ${what}`;
   return (
     <div className={`flex flex-col gap-2 ${weeks <= 12 ? "max-w-[520px]" : ""}`}>
-      <div ref={grid} role="grid" aria-label="Finished per day" className="grid w-full" onKeyDown={onKey}
+      <div ref={grid} role="grid" aria-label={label} className="grid w-full" onKeyDown={onKey}
         style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))`, gap }}>
         {Array.from({ length: weeks }, (_, w) => {
           const monday = addDays(first, w * 7);
@@ -243,6 +252,133 @@ function Heatmap({ counts, weeks, now, selected, onSelect }: { counts: Map<numbe
         <span>{weeks >= 52 ? "A year ago" : weeks >= 26 ? "6 months ago" : `${weeks} weeks ago`}</span>
         <span>This week</span>
       </div>
+    </div>
+  );
+}
+
+// ---------------- Goals ----------------
+
+interface GoalLogRow { entry: GoalEntry; goal: Goal; groupId: string; groupName: string; groupColor: number }
+
+/**
+ * Goal entries, as on the phone: a heatmap of entries per day (click a day to show only that day), a group
+ * filter, and the log by day: goal title, "+20 reps" or "100 kg" for numbers, "Group, time" and the remark
+ * underneath. Click an entry to edit its amount and remarks, or delete it (the undo for ticks and logs).
+ */
+function GoalsTab() {
+  const commitmentsQ = useTable("commitments");
+  const { goals, entries, pending } = useGoalData();
+  const live = useCommitments();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const now = useNow();
+  const [range, setRange] = useState<Range>("12");
+  const [group, setGroup] = useState("all");
+  const [day, setDay] = useState<number | null>(null);
+  const [days, setDays] = useState(30);
+  const [editing, setEditing] = useState<string | null>(null);
+
+  const rows = useMemo<GoalLogRow[]>(() => {
+    const goalById = new Map(goals.map((g) => [g.id, g]));
+    const groupById = new Map(live.filter((c) => c.type === "goal").map((c) => [c.id, c]));
+    const out: GoalLogRow[] = [];
+    for (const e of entries) {
+      const goal = goalById.get(e.goal_id);
+      const c = goal && groupById.get(goal.commitment_id);
+      if (goal && c) out.push({ entry: e, goal, groupId: c.id, groupName: c.name, groupColor: c.color });
+    }
+    return out.sort((a, b) => b.entry.done_at - a.entry.done_at);
+  }, [entries, goals, live]);
+
+  if (commitmentsQ.isPending || pending) return <Loading />;
+  const error = commitmentsQ.error;
+  if (error) return <ErrorText error={error} />;
+  if (rows.length === 0) return <EmptyText>Ticked goals and logged numbers will show up here.</EmptyText>;
+
+  const withRows = new Set(rows.map((r) => r.groupId));
+  const filters = [{ id: "all", label: "All" }, ...live.filter((c) => c.type === "goal" && withRows.has(c.id)).map((c) => ({ id: c.id, label: c.name }))];
+  const inGroup = rows.filter((r) => group === "all" || r.groupId === group);
+  const weekStart = startOfWeek(now);
+  const thisWeek = inGroup.filter((r) => r.entry.done_at >= weekStart).length;
+  const counts = new Map<number, number>();
+  for (const r of inGroup) counts.set(startOfDay(r.entry.done_at), (counts.get(startOfDay(r.entry.done_at)) ?? 0) + 1);
+  const cutoff = startOfDay(now) - days * 86_400_000;
+  const shown = inGroup.filter((r) => (day == null ? r.entry.done_at >= cutoff : startOfDay(r.entry.done_at) === day));
+  const older = day == null && inGroup.some((r) => r.entry.done_at < cutoff);
+  const picked = rows.find((r) => r.entry.id === editing) ?? null;
+
+  const byDay = new Map<number, GoalLogRow[]>();
+  for (const r of shown) byDay.set(startOfDay(r.entry.done_at), [...(byDay.get(startOfDay(r.entry.done_at)) ?? []), r]);
+  const today = startOfDay(now);
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        {filters.length > 2 ? <TextTabs label="Group" value={group} onChange={(id) => { setGroup(id); setDay(null); }} items={filters} /> : <span />}
+        <TextTabs label="Range" value={range} onChange={setRange} items={[...RANGES]} />
+      </div>
+
+      <section className="flex flex-col gap-3" aria-label="Goal entries per day">
+        <Heatmap counts={counts} weeks={Number(range)} now={now} selected={day} onSelect={setDay} label="Goal entries per day" what="logged" />
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-body-l text-text-strong">{thisWeek} this week</span>
+          <span className="flex items-center gap-2.5 text-meta text-muted" aria-hidden>
+            Less
+            <span className="h-2.5 w-24 rounded-full" style={{ background: `linear-gradient(to right, ${HEAT.slice(1).join(", ")})` }} />
+            More
+          </span>
+        </div>
+        {day != null && (
+          <p className="flex items-center gap-2 text-meta text-text-strong">
+            Showing {shortDate(day)}
+            <Button variant="text" onClick={() => setDay(null)}>Show all</Button>
+          </p>
+        )}
+      </section>
+
+      {shown.length === 0 ? (
+        <EmptyText>{day != null ? "Nothing logged that day." : "Nothing logged in the last month."}</EmptyText>
+      ) : (
+        <div className="flex flex-col gap-7">
+          {[...byDay].map(([d, list]) => (
+            <section key={d} className="flex flex-col">
+              <SectionHeading className="pb-1">{d === today ? "Today" : d === addDays(today, -1) ? "Yesterday" : longDay.format(d)}</SectionHeading>
+              <ul>
+                {list.map((r) => {
+                  const amount = entryLabel(r.goal.mode, r.entry.amount, r.goal.unit);
+                  return (
+                    <li key={r.entry.id}>
+                      <button type="button" onClick={() => setEditing(r.entry.id)} aria-label={`Edit entry: ${r.goal.title}`}
+                        className="-mx-3 flex min-h-16 w-[calc(100%+1.5rem)] cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-hover">
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className="block truncate text-body-l">{r.goal.title}</span>
+                          <span className="block truncate text-meta" style={tint(r.groupColor)}>{r.groupName}, {hhmm(r.entry.done_at)}</span>
+                          {r.entry.remarks && <span className="mt-1 line-clamp-3 text-meta text-text-strong">{r.entry.remarks}</span>}
+                        </span>
+                        {amount && <span className="shrink-0 text-body-l tabular-nums">{amount}</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+      {older && <Button variant="text" className="self-start" onClick={() => setDays((d) => d + 30)}>Show earlier</Button>}
+
+      <Dialog open={picked != null} onClose={() => setEditing(null)} title={picked?.goal.title ?? ""}>
+        {picked && (
+          <EntryForm numeric={picked.entry.amount != null} unit={picked.goal.unit}
+            initialAmount={picked.entry.amount != null ? amountText(picked.entry.amount) : ""} initialRemarks={picked.entry.remarks ?? ""} confirm="Save"
+            onSave={(amount, remarks) => editEntry(qc, picked.entry, picked.goal, amount, remarks)}
+            onDelete={async () => {
+              await deleteEntry(qc, picked.entry.id);
+              toast({ message: "Entry deleted", action: { label: "Undo", run: () => restoreEntry(qc, picked.entry.id) } });
+            }}
+            onClose={() => setEditing(null)} />
+        )}
+      </Dialog>
     </div>
   );
 }
